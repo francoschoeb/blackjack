@@ -18,7 +18,7 @@
   const FELDER = Object.entries(S.TABELLEN).flatMap(([t, z]) => Object.keys(z).flatMap(r => S.SPALTEN.map(c => [t, r, c])));
 
   // --- Anzeige
-  let tab = 'spielen', loeschen = false;
+  let tab = 'spielen', loeschen = 0, fokusWunsch = false, neuLaden = false;
   const gesehen = new WeakSet();
   function kartenHTML(karten, w, breite, zu) {
     const n = karten.length, schritt = n > 1 ? Math.min(w + 6, (breite - w) / (n - 1)) : 0;
@@ -32,10 +32,14 @@
   // Reicht die Höhe nicht, weicht zuerst der Bogen
   const SPERRE = window.testSperre ?? 350; let sperreBis = 0, signatur = '';
   function sperren() { sperreBis = Date.now() + SPERRE; } // gegen Doppeltippen, wenn neue Knöpfe unter dem Finger erscheinen
+  function fokusHolen() { const k = fokusWunsch && $('knoepfe').querySelector('button:not(:disabled)'); if (k) { fokusWunsch = false; k.focus({ preventScroll: true }); } }
+  const setze = (id, h) => { const el = $(id); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } }; // Gleiches nicht neu schreiben: sonst liest VoiceOver es mehrfach vor
   function einpassen() {
+    fokusHolen();
+    const ansage = $('dealerText').textContent + '. Du: ' + [...$('haende').querySelectorAll('.hand p')].map(p => p.textContent).join('; '); if ($('ansage').textContent !== ansage) $('ansage').textContent = ansage;
     const s = [...$('knoepfe').children].map(b => b.textContent + b.disabled).join(); if (s !== signatur) { signatur = s; sperren(); }
     const t = $('tisch'); t.classList.remove('eng'); t.classList.toggle('eng', t.scrollHeight > t.clientHeight || (!$('filter').hidden && innerHeight < 800)); }
-  const klein = () => innerHeight < 700;
+  const mass = (a, b, c) => innerHeight < 600 ? c : innerHeight < 700 ? b : a;
   const summeText = (k, geteilt) => { const { t, weich } = S.summe(k); return istBlackjack(k) && !geteilt ? 'Blackjack' : (weich && t < 21 ? 'weiche ' : '') + t; };
   const AUS = { gewonnen: 'Gewonnen', verloren: 'Verloren', unentschieden: 'Unentschieden', ueberkauft: 'Überkauft', blackjack: 'Blackjack', aufgegeben: 'Aufgegeben' };
 
@@ -72,13 +76,13 @@
     if (tab !== 'spielen') return; // beide Reiter teilen sich den Tisch
     const g = spiel, ende = g.phase === 'ende', zeigen = ende && !laeuft, n = g.haende.length, breit = Math.min(innerWidth, 520) - 24;
     const dk = ende ? g.dealer.slice(0, Math.max(2, offenBis)) : g.dealer, zu = offenBis < 2;
-    $('dealer').innerHTML = kartenHTML(dk, klein() ? 56 : 66, breit, zu);
+    $('dealer').innerHTML = kartenHTML(dk, mass(66, 56, 42), breit, zu);
     $('dealerText').textContent = 'Dealer ' + (zu ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
-    const w = n === 1 ? (klein() ? 68 : 84) : n === 2 ? 58 : (klein() ? 38 : 46);
+    const w = n === 1 ? mass(84, 68, 52) : n === 2 ? mass(58, 58, 46) : mass(46, 33, 30);
     $('tisch').classList.toggle('viele', n > 2); $('haende').className = `n${n}${n > 1 ? ' mehr' : ''}`;
     $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${summeText(h.karten, h.ausTeilung)}${h.verdoppelt ? ', verdoppelt' : ''}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
     const opt = g.phase === 'spieler' ? g.optionen() : {};
-    $('tafel').innerHTML = tafel;
+    setze('tafel', tafel);
     if (knopf) $('knoepfe').innerHTML = knopf;
     else if (g.phase === 'versicherung') $('knoepfe').innerHTML = `<button class="halb" data-vers="0"${laeuft ? ' disabled' : ''}>Nein</button><button class="halb" data-vers="1"${laeuft ? ' disabled' : ''}>Ja</button>`;
     else if (zeigen) $('knoepfe').innerHTML = einKnopf('neu', 'Nächste Runde');
@@ -92,6 +96,7 @@
   const mitTipp = s => s.replace(/^(<strong.*?<\/strong>)/, '<div class="titel">$1<button class="tipp" data-akt="tipp">Tipp</button></div>');
 
   async function neueRunde() {
+    if (neuLaden) return location.reload();
     spiel.regeln = { ...D.regeln }; spiel.start(); offenBis = 1; offenerFehler = null; knopf = null; tippGenutzt = false; letzte = '';
     if (spiel.phase === 'versicherung') tafel = `<strong>${istBlackjack(spiel.haende[0].karten) ? 'Blackjack. Sichere Auszahlung 1 zu 1 nehmen?' : 'Versicherung nehmen?'}</strong><p>Der Dealer zeigt ein Ass.</p>`;
     else tafel = mitTipp(D.runden ? '<strong>Dein Zug</strong>' : START);
@@ -117,7 +122,7 @@
     if (laeuft || offenerFehler || spiel.phase !== 'spieler' || !spiel.optionen()[z]) return;
     const e = spiel.richtig(), opt = spiel.optionen(), k = spiel.h.karten, ok = e.zug === z;
     // Nur zählen, wenn der Zug dem Tabellenfeld der Starthand entspricht und ohne Tipp gewählt wurde
-    if (!tippGenutzt) merken(k.length === 2 && !spiel.h.ausTeilung ? S.feld(k, spiel.dealer[0]) : null, ok);
+    if (!tippGenutzt) merken(k.length === 2 && !spiel.h.ausTeilung && spiel.regeln.das === D.regeln.das && spiel.regeln.aufgeben === D.regeln.aufgeben ? S.feld(k, spiel.dealer[0]) : null, ok);
     if (ok) { rueckmeldung(true, `Richtig: ${E.NAME[z]}`, lehre(e, k, opt, spiel.regeln)); return ausfuehren(z); }
     offenerFehler = e.zug;
     rueckmeldung(false, `Falsch. Richtig: ${E.NAME[e.zug]}`, lehre(e, k, opt, spiel.regeln), zeileHTML(...lehrzeile(e, k, opt), e.spalte, spiel.regeln, e.zug));
@@ -163,9 +168,9 @@
   function malUeben() {
     const u = uebung, breit = Math.min(innerWidth, 520) - 24;
     $('filter').innerHTML = Object.entries(FILTER).map(([k, t]) => `<button data-filter="${k}" aria-pressed="${D.filter === k}">${t}</button>`).join('');
-    $('dealer').innerHTML = kartenHTML([u.d], klein() ? 56 : 66, breit); $('dealerText').textContent = 'Dealer ' + S.rang(u.d).replace('A', 'Ass');
-    $('tisch').classList.remove('viele'); $('haende').className = 'n1'; $('haende').innerHTML = `<div class="hand">${kartenHTML(u.k, klein() ? 68 : 84, breit)}<p>${summeText(u.k)}</p></div>`;
-    $('tafel').innerHTML = uTafel; $('knoepfe').innerHTML = uFertig ? einKnopf('weiter', 'Nächste Hand') : zugKnoepfe(uOpt(u), false, u.regeln);
+    $('dealer').innerHTML = kartenHTML([u.d], mass(66, 56, 42), breit); $('dealerText').textContent = 'Dealer ' + S.rang(u.d).replace('A', 'Ass');
+    $('tisch').classList.remove('viele'); $('haende').className = 'n1'; $('haende').innerHTML = `<div class="hand">${kartenHTML(u.k, mass(84, 68, 52), breit)}<p>${summeText(u.k)}</p></div>`;
+    setze('tafel', uTafel); $('knoepfe').innerHTML = uFertig ? einKnopf('weiter', 'Nächste Hand') : zugKnoepfe(uOpt(u), false, u.regeln);
     einpassen();
   }
   function uebZug(z) {
@@ -176,13 +181,14 @@
   }
 
   // --- Tabelle
+  const WORT = { H: 'Karte', S: 'Stehen', D: 'Verdoppeln', Ds: 'Verdoppeln, sonst stehen', Y: 'Teilen', N: 'Nicht teilen', SUR: 'Aufgeben' };
   const TAB = { hart: 'Hart', weich: 'Weich', paar: 'Paare' }; let tTab = 'hart', tFeld = null;
   function malTabelle() {
-    loeschen = false;
+    loeschen = 0;
     $('tabFilter').innerHTML = Object.entries(TAB).map(([k, t]) => `<button data-ttab="${k}" aria-pressed="${tTab === k}">${t}</button>`).join('');
     const zeilen = Object.keys(S.TABELLEN[tTab]).sort((a, b) => ordnung(b) - ordnung(a));
     $('raster').innerHTML = '<p class="achse">Offene Karte des Dealers</p><div class="raster"><span class="kopf"></span>' + S.SPALTEN.map(c => `<span class="kopf">${c}</span>`).join('') +
-      zeilen.map(z => `<span>${z === '17' && tTab === 'hart' ? '17+' : z === '8' && tTab === 'hart' ? '8−' : z}</span>` + S.SPALTEN.map(c => { const x = zeichen(tTab, z, c, D.regeln), k = [tTab, z, c].join('|'); return `<button class="c-${x === 'SUR' ? 'R' : x}${schwach(k) ? ' schwach' : ''}${tFeld === k ? ' da' : ''}" data-feld="${k}" aria-label="${z} gegen ${c}: ${x}">${x}</button>`; }).join('')).join('') + '</div>';
+      zeilen.map(z => `<span>${z === '17' && tTab === 'hart' ? '17+' : z === '8' && tTab === 'hart' ? '8−' : z}</span>` + S.SPALTEN.map(c => { const x = zeichen(tTab, z, c, D.regeln), k = [tTab, z, c].join('|'); return `<button class="c-${x === 'SUR' ? 'R' : x}${schwach(k) ? ' schwach' : ''}${tFeld === k ? ' da' : ''}" data-feld="${k}" aria-pressed="${tFeld === k}" aria-label="${z} gegen ${c}: ${WORT[x]}${schwach(k) ? ', zuletzt falsch' : ''}">${x}</button>`; }).join('')).join('') + '</div>';
     if (tFeld) {
       const [t, z, c] = tFeld.split('|'), karten = t === 'hart' ? z === '17' ? [{ r: '10' }, { r: '7' }] : z === '8' ? [{ r: '5' }, { r: '3' }] : z === '11' ? [{ r: '9' }, { r: '2' }] : z === '10' ? [{ r: '8' }, { r: '2' }] : z === '9' ? [{ r: '7' }, { r: '2' }] : [{ r: '10' }, { r: String(z - 10) }] : z.split(',').map(r => ({ r }));
       const opt = { D: true, P: t === 'paar', R: D.regeln.aufgeben }, e = S.richtig(karten, { r: c }, opt, D.regeln.das);
@@ -201,22 +207,30 @@
     if (t === 'spielen') malSpielen(); else if (t === 'ueben') uebung ? malUeben() : neueUebung(); else malTabelle();
   }
   document.addEventListener('click', ev => {
-    const b = ev.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    const b = ev.target.closest('button'); if (!b || b.disabled) return;
+    const fokus = document.activeElement === b; klick(b);
+    if (fokus && !b.isConnected) { // nach dem Neuzeichnen bleibt der Tastaturfokus am gleichen Ort
+      const [n, w] = Object.entries(b.dataset)[0], neu = [...document.querySelectorAll(`[data-${n}]`)].find(x => x.dataset[n] === w && !x.disabled && x.offsetParent);
+      if (neu) neu.focus({ preventScroll: true }); else { fokusWunsch = true; fokusHolen(); }
+    }
+  });
+  function klick(b) {
+    const d = b.dataset;
     if (b.parentNode === $('knoepfe')) { if (Date.now() < sperreBis) return; sperren(); }
-    if (d.akt !== 'loeschen') loeschen = false;
+    if (d.akt !== 'loeschen') loeschen = 0;
     if (d.tab) zeig(d.tab);
     else if (d.zug) tab === 'ueben' ? uebZug(d.zug) : spielZug(d.zug);
     else if (d.vers) versicherung(d.vers === '1');
     else if (d.filter) { D.filter = d.filter; sichern(); uebung = null; neueUebung(); }
     else if (d.ttab) { tTab = d.ttab; tFeld = null; malTabelle(); }
-    else if (d.feld) { tFeld = d.feld; malTabelle(); }
+    else if (d.feld) { tFeld = d.feld; malTabelle(); $('feldInfo').scrollIntoView({ block: 'nearest' }); }
     else if (d.akt === 'neu' && !laeuft) neueRunde();
     else if (d.akt === 'weiter') neueUebung();
     else if (d.akt === 'korrigieren') ausfuehren(offenerFehler);
     else if (d.akt === 'ohneVers') nachVers();
-    else if (d.akt === 'tipp' && !laeuft && spiel.phase === 'spieler') { tippGenutzt = true; const e = spiel.richtig(), o = spiel.optionen(), k = spiel.h.karten; tafel = `<strong>Tipp: ${E.NAME[e.zug]}</strong>${lehre(e, k, o, spiel.regeln, true)}`; malSpielen(); }
-    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = true; b.textContent = 'Wirklich löschen'; } else { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter }; loeschen = false; sichern(); malTabelle(); } }
-  });
+    else if (d.akt === 'tipp' && !laeuft && spiel.phase === 'spieler') { tippGenutzt = true; const e = spiel.richtig(), o = spiel.optionen(), k = spiel.h.karten; const [t, z] = lehrzeile(e, k, o); tafel = `<strong>Tipp: ${E.NAME[e.zug]}</strong><p>${E.merksatz(t, z, spiel.regeln)}</p>${z ? zeileHTML(t, z, e.spalte, spiel.regeln, e.zug) : ''}`; malSpielen(); }
+    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = Date.now(); b.textContent = 'Wirklich löschen'; } else if (Date.now() - loeschen > 600) { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter }; sichern(); malTabelle(); } }
+  }
   // Ändert eine Tischregel die richtige Antwort, gilt das Feld wieder als ungelernt
   const neuLernen = f => f.forEach(k => delete D.stat[k]);
   const DAS_FELDER = FELDER.filter(([t, z, c]) => t === 'paar' && S.PAARE[z][S.SPALTEN.indexOf(c)] === 'V').map(f => f.join('|'));
@@ -233,6 +247,6 @@
     navigator.serviceWorker.register('sw.js').then(r => {
       document.addEventListener('visibilitychange', () => { if (document.hidden) { if (r.waiting) r.waiting.postMessage('neu'); } else r.update().catch(() => { }); });
     }).catch(() => { });
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatte) location.reload(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (spiel.phase === 'ende' && !laeuft) location.reload(); else neuLaden = true; }); // laufende Hand nie abbrechen
   }
 })();

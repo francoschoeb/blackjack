@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--filz:#14633f;--tief:#0a3d29;--nacht:#062a1b;--creme:#f6efd5;--gold:#ecca5c;--rot:#c3202f;--dunkel:#15261a}
+:root{color-scheme:dark;--filz:#125537;--tief:#0a3d29;--nacht:#062a1b;--creme:#f6efd5;--gold:#ecca5c;--rot:#c3202f;--dunkel:#15261a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{height:100%;background:var(--tief)}
@@ -6,7 +6,7 @@ body{margin:0;color:var(--creme);font:400 16px/1.4 "Avenir Next",Avenir,-apple-s
 p,dl,dd{margin:0}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 :focus-visible{outline:3px solid var(--creme);outline-offset:2px}
-.app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(90% 55% at 50% 32%,#1f7d56,var(--filz) 45%,var(--tief));padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(90% 55% at 50% 32%,#15603f,var(--filz) 45%,var(--tief));padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
 nav{display:flex;flex:none;width:100%;max-width:520px;margin:auto;margin-block:0;padding:4px 12px 0}
 nav button{flex:1;height:46px;border-bottom:2px solid #f6efd533}
 nav [aria-current]{border-color:var(--gold);font-weight:600}
@@ -62,7 +62,7 @@ nav [aria-current]{border-color:var(--gold);font-weight:600}
 .knoepfe button:disabled{background:#f6efd51a;color:#f6efd5a6;font-weight:400}
 
 /* Farben der Züge */
-.c-H,.c-N{background:#f6efd51f;color:var(--creme)}.c-S{background:#ecca5c;color:#15261a}.c-D,.c-Y{background:#7bd8a3;color:#15261a}.c-Ds{background:#86cfe2;color:#15261a}.c-R{background:#f59c8d;color:#15261a}
+.c-H,.c-N{background:#062a1b80;color:var(--creme)}.zeile .c-H,.zeile .c-N{background:#f6efd51f}.c-S{background:#ecca5c;color:#15261a}.c-D,.c-Y{background:#7bd8a3;color:#15261a}.c-Ds{background:#86cfe2;color:#15261a}.c-R{background:#f59c8d;color:#15261a}
 
 /* Tabelle */
 .raster{display:grid;grid-template-columns:1.35fr repeat(10,1fr);gap:2px}
@@ -85,6 +85,8 @@ details[open] summary::after{content:"–"}
 .schalter input::before{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--creme);transition:transform .15s}
 .schalter input:checked{background:var(--gold)}.schalter input:checked::before{transform:translateX(20px);background:var(--dunkel)}
 @media(max-height:700px){.bogen{margin-top:-34px;margin-bottom:-14px}.tafel{padding:9px 12px}.unten{min-height:262px;gap:7px}.knoepfe button{height:48px}.seite{gap:7px;padding-top:6px}}
+@media(max-height:599px){nav button{height:44px}.unten{min-height:212px;gap:6px}.tafel{font-size:14px;line-height:1.3;padding:7px 10px}.tafel strong{font-size:16px}.zeile{margin-top:6px}.knoepfe{gap:6px}.knoepfe button{height:44px}.filz{gap:2px}#haende{gap:2px 8px}.hand{padding:2px 6px 0}.hand p,.dealer p{margin-top:2px;font-size:14px;min-height:19px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .viele .bogen,.eng .bogen{display:none}
 .raster .c-R{font-size:12px}
+.unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
