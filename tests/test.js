@@ -53,5 +53,14 @@ s = mit([8,6,8,3,3],{das:false}); s.zug('P'); assert.equal(s.optionen().D,false)
   s = k([8,6,8,8,3,2,10,10,10], 40); s.zug('P'); const c = new Spiel(); assert.equal(c.laden(JSON.parse(JSON.stringify(s.stand()))), true); // gespeicherte Hand läuft gleich weiter
   for (const x of [s, c]) while (x.phase === 'spieler') x.zug('S'); assert.deepEqual([c.haende, c.dealer, c.ergebnis], [s.haende, s.dealer, s.ergebnis]);
   for (const x of [null, {}, { ...k([10,6,5], 9).stand(), dealer: [] }, { ...k([10,6,5], 9).stand(), chips: null }]) assert.equal(new Spiel().laden(x), false);
+  // Bust Bonus: nach den Zügen, vor den Karten des Dealers
+  const b = (karten, zuege, betrag, chips = 100) => { const s = k([], chips); s.bonusFrage = true; s.schuh = Array(200).fill(0).map(() => K(5)[0]).concat(K(...karten).reverse()); s.start(); if (s.phase === 'versicherung') s.versichern(false); for (const z of zuege) s.zug(z); if (betrag == null) return s; assert.equal(s.phase, 'bonus'); assert.equal(s.dealer.length, 1); assert.equal(s.bonusSetzen(betrag), true); return s; };
+  for (const [karten, zuege, betrag, total, dealer] of [
+    [[10,6,9,10,10], 'S', 10, 25, 3], [[10,6,9,10,2], 'S', 10, -5, 3], [[10,6,9,10,10], 'S', 0, 5, 3], // überkauft, nicht überkauft, ohne Wette
+    [[10,6,6,10,10,10], 'H', 5, 5, 3], [[10,6,6,10], 'H', 0, -5, 1], // eigene Hand überkauft: die Wette läuft weiter
+    [['A',6,'K',10,10], '', 5, 17.5, 3], [['A',6,'K'], '', 0, 7.5, 1], [[10,10,9,'A'], 'S', 10, -5, 2], [[10,10,6,6,10], 'R', 5, 7.5, 3]]) { // Blackjack, Blackjack des Dealers, aufgegeben
+    s = b(karten, zuege, betrag); assert.equal(s.ergebnis.total, total); assert.equal(s.dealer.length, dealer); }
+  s = b([10,6,9,10,10], 'S', null, 12); assert.equal(s.bonusSetzen(10), false); const l = new Spiel(); assert.equal(l.laden(JSON.parse(JSON.stringify(s.stand()))), true); assert.equal(l.bonusSetzen(5), true); assert.equal(l.ergebnis.total, 15);
+  s = b([10,6,9,10,10], 'S', null, 9); assert.equal(s.phase, 'ende'); // keine 5 Chips mehr frei
   assert.deepEqual([5,100,150,200,299,300,449,450,599,600,2000].map(S.einsatzPlan), [5,5,5,5,5,10,10,15,15,20,20]); }
 console.log('ok', n, 'Tabellenfälle,', verglichen, 'gegen den Rechner, und Ablauf');

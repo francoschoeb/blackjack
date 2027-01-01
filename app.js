@@ -6,7 +6,7 @@
   const vz = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fr(Math.abs(n));
 
   // --- Speicher (eigener Schlüssel, die Adresse wird mit anderen Apps geteilt)
-  const KEY = 'blackjack.v1', LEER = { stat: {}, runden: 0, zuege: 0, einsatzPlan: [0, 0], abend: null, hand: null, richtig: 0, regeln: { das: true, aufgeben: true }, filter: 'alles', schlange: [], nr: 0 };
+  const KEY = 'blackjack.v1', LEER = { stat: {}, runden: 0, zuege: 0, einsatzPlan: [0, 0], abend: null, hand: null, bonus: true, richtig: 0, regeln: { das: true, aufgeben: true }, filter: 'alles', schlange: [], nr: 0 };
   let D; try { D = Object.assign({}, LEER, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { D = { ...LEER }; }
   D.stat = { ...D.stat }; D.schlange = [...D.schlange]; D.regeln = { ...LEER.regeln, ...D.regeln };
   const neuerAbend = start => ({ start, chips: start, einsatz: 5, runden: 0 });
@@ -89,7 +89,7 @@
     const g = spiel, ende = g.phase === 'ende', zeigen = ende && !laeuft, n = g.haende.length, breit = Math.min(innerWidth, 520) - 24;
     const dk = g.dealer.slice(0, offenBis);
     $('dealer').innerHTML = kartenHTML(dk, mass(66, 56, 42), breit - 140);
-    $('kasse').innerHTML = `<p>Chips<b>${fr(zeigen ? D.abend.chips : g.frei)}</b></p><p>Einsatz<b>${fr(zeigen ? D.abend.einsatz : g.haende.reduce((s, h) => s + h.einsatz, 0))}</b></p>`;
+    $('kasse').innerHTML = `<p>Chips<b>${fr(zeigen ? D.abend.chips : g.frei)}</b></p><p>Einsatz<b>${fr(zeigen ? D.abend.einsatz : g.haende.reduce((s, h) => s + h.einsatz, g.bonus))}</b></p>`;
     $('dealerText').textContent = 'Dealer ' + (dk.length < 2 ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
     const w = n === 1 ? mass(84, 68, 52) : n === 2 ? mass(58, 58, 46) : mass(46, 33, 30);
     $('tisch').classList.toggle('viele', n > 2); $('haende').className = `n${n}${n > 1 ? ' mehr' : ''}`;
@@ -98,6 +98,7 @@
     setze('tafel', tafel);
     if (knopf) $('knoepfe').innerHTML = knopf;
     else if (g.phase === 'versicherung') $('knoepfe').innerHTML = `<button class="halb" data-vers="0"${laeuft ? ' disabled' : ''}>Nein</button><button class="halb" data-vers="1"${laeuft ? ' disabled' : ''}>Ja</button>`;
+    else if (g.phase === 'bonus') $('knoepfe').innerHTML = `<div class="einsatz" role="group" aria-label="Bust Bonus kaufen"><span>Bust Bonus</span>` + S.EINSAETZE.map(e => `<button data-bonus="${e}" aria-label="Bust Bonus für ${e} kaufen"${e > g.frei ? ' disabled' : ''}>${e}</button>`).join('') + '</div>' + einKnopf('ohneBonus', 'Ohne Bust Bonus weiter');
     else if (zeigen) $('knoepfe').innerHTML = D.abend.chips < 5 ? budgetKnoepfe() : einsatzReihe() + einKnopf('neu', 'Nächste Runde');
     else $('knoepfe').innerHTML = zugKnoepfe(opt, laeuft || ende, g.regeln);
     einpassen();
@@ -121,8 +122,15 @@
     if (!ok) { D.hand = null; return false; }
     tippGenutzt = !!tipp;
     if (spiel.phase === 'versicherung' && tipp) versFalsch();
+    else if (spiel.phase === 'bonus') { letzte = ''; tafel = bonusTafel(); }
     else tafel = spiel.phase === 'versicherung' ? versFrage('') : mitTipp('<strong>Dein Zug</strong><p>Du spielst die angefangene Hand weiter.</p>');
     return true;
+  }
+  const kurzLetzte = () => spiel.haende.length > 2 ? letzte.split('</p>').slice(0, 2).join('</p>') + '</p>' : letzte; // bei vielen Händen fehlt der Platz für die Begründung
+  const bonusTafel = () => `<strong>Bust Bonus kaufen?</strong>${kurzLetzte()}<p>Zahlt 2:1, wenn sich der Dealer überkauft.</p>`;
+  function danach() { // nach jedem Schritt: Ergebnis, Bust Bonus oder weiterspielen
+    if (spiel.phase === 'ende') return abschluss();
+    handSichern(); tafel = spiel.phase === 'bonus' ? bonusTafel() : mitTipp(tafel); malSpielen();
   }
   const versFrage = h => `<strong>${istBlackjack(spiel.haende[0].karten) ? 'Blackjack. Sichere Auszahlung 1 zu 1 nehmen?' : 'Versicherung nehmen?'}</strong><p>Der Dealer zeigt ein Ass.</p>${h}`;
 
@@ -130,27 +138,29 @@
     if (neuLaden) return location.reload();
     const ab = D.abend, hinweis = E.einsatzHinweis(ab.einsatz, ab.chips, vorher);
     if (ab.runden) { D.einsatzPlan[1]++; if (!hinweis) D.einsatzPlan[0]++; } // die erste Runde des Abends hat die App gesetzt
-    spiel.regeln = { ...D.regeln }; spiel.einsatz = ab.einsatz; spiel.chips = ab.chips; spiel.start(); offenBis = 1; offenerFehler = null; knopf = null; tippGenutzt = false; letzte = '';
+    spiel.regeln = { ...D.regeln }; spiel.einsatz = ab.einsatz; spiel.chips = ab.chips; spiel.bonusFrage = D.bonus; spiel.start(); offenBis = 1; offenerFehler = null; knopf = null; tippGenutzt = false; letzte = '';
     if (spiel.phase === 'versicherung') tafel = versFrage(hinweis);
     else tafel = mitTipp(hinweis ? '<strong>Dein Zug</strong>' + hinweis : D.runden > 4 ? '<strong>Dein Zug</strong>' : START);
     if (spiel.phase === 'ende') { tafel = ''; return abschluss(); }
+    if (spiel.phase === 'bonus') tafel = bonusTafel();
     handSichern(); malSpielen();
   }
   async function abschluss() { // Dealerkarten einzeln aufdecken, dann Ergebnis
-    const e = spiel.ergebnis, ab = D.abend; D.hand = null; D.runden++; ab.runden++; ab.chips += e.total; vorher = { einsatz: ab.einsatz, gewinn: e.total };
+    const e = spiel.ergebnis, ab = D.abend; D.hand = null; D.runden++; ab.runden++; ab.chips += e.total; vorher = { einsatz: ab.einsatz, gewinn: e.total - e.bonus };
     if (ab.einsatz > ab.chips) ab.einsatz = Math.max(5, Math.floor(ab.chips / 5) * 5); sichern();
     laeuft = true; knopf = null; malSpielen(); await warte(450);
     const ziehen = spiel.dealer.length;
     for (offenBis = 2; ; offenBis++) { malSpielen(); if (offenBis >= ziehen) break; await warte(550); }
     await warte(250); laeuft = false;
     const kopf = e.total > 0 ? `Gewonnen ${vz(e.total)}` : e.total < 0 ? `Verloren ${vz(e.total)}` : 'Unentschieden';
+    const bonus = !spiel.bonus ? '' : e.dealerBJ ? 'zurück' : vz(e.bonus);
     const zusatz = e.dealerBJ ? '<p>Der Dealer hat Blackjack.</p>' : e.drilling ? `<p>Drei Siebner: ${e.drilling} extra.</p>` : '';
-    tafel = `<strong>${kopf}</strong>` + (ab.chips < 5 ? `${letzte}<p><b>Dein Budget ist aufgebraucht.</b> Im Casino hörst du jetzt auf und kaufst nicht nach.</p><p>Neuer Abend mit:</p>` : `${zusatz}${spiel.haende.length > 2 ? letzte.split('</p>').slice(0, 2).join('</p>') + '</p>' : letzte}${E.bust(S.rang(spiel.dealer[0]))}`);
+    tafel = `<strong>${kopf}</strong>` + (ab.chips < 5 ? `${letzte}<p><b>Dein Budget ist aufgebraucht.</b> Im Casino hörst du jetzt auf und kaufst nicht nach.</p><p>Neuer Abend mit:</p>` : `${zusatz}${kurzLetzte()}${E.bust(S.rang(spiel.dealer[0]), bonus)}`);
     malSpielen();
   }
   function ausfuehren(z) {
     spiel.zug(z); knopf = null; offenerFehler = null; tippGenutzt = false;
-    if (spiel.phase === 'ende') abschluss(); else { handSichern(); tafel = mitTipp(tafel); malSpielen(); }
+    danach();
   }
   function spielZug(z) {
     if (laeuft || offenerFehler || spiel.phase !== 'spieler' || !spiel.optionen()[z]) return;
@@ -170,7 +180,7 @@
     if (ja) { tippGenutzt = true; handSichern(); versFalsch(); return malSpielen(); }
     rueckmeldung(true, 'Richtig: nie versichern', VERS); nachVers();
   }
-  function nachVers() { knopf = null; tippGenutzt = false; spiel.versichern(false); if (spiel.phase === 'ende') abschluss(); else { handSichern(); tafel = mitTipp(tafel); malSpielen(); } }
+  function nachVers() { knopf = null; tippGenutzt = false; spiel.versichern(false); danach(); }
 
   // --- Üben: Felder der Tabelle, Unbekanntes und Falsches häufiger
   const FILTER = { alles: 'Alles', hart: 'Hart', weich: 'Weich', paar: 'Paare' };
@@ -239,6 +249,7 @@
   function malEinsatz() {
     const ab = D.abend;
     $('abend').innerHTML = `<strong>Einsatz jetzt: ${S.einsatzPlan(ab.chips)}</strong><p>1 Chip steht für CHF 1. Du hast ${fr(ab.chips)} von ${ab.start} Chips nach ${ab.runden} ${ab.runden === 1 ? 'Runde' : 'Runden'}.</p><p role="status">${frage ? `<b>Nochmals ${frage.b} tippen:</b> Dann endet dieser Abend, auch die laufende Hand.` : 'Neuen Abend beginnen mit:'}</p><div class="knoepfe">${budgetKnoepfe()}</div>`;
+    $('rBonus').checked = D.bonus;
     $('bust').innerHTML = S.SPALTEN.map(c => `<div><span>${c}</span><b>${E.BUST[c]} %</b><span>${E.BUST[c] * 3 > 100 ? 'ja' : 'nein'}</span></div>`).join('');
   }
   const ordnung = z => { const r = z.split(',').pop(); return r === 'A' ? 99 : +r; };
@@ -264,13 +275,14 @@
     if (!d.budget) frage = null;
     if (d.tab) zeig(d.tab);
     else if (d.zug) tab === 'ueben' ? uebZug(d.zug) : spielZug(d.zug);
+    else if (d.bonus || d.akt === 'ohneBonus') { if (!laeuft && spiel.bonusSetzen(+d.bonus || 0)) danach(); }
     else if (d.vers) versicherung(d.vers === '1');
     else if (d.filter) { D.filter = d.filter; sichern(); uebung = null; neueUebung(); }
     else if (d.ttab) { tTab = d.ttab; tFeld = null; malTabelle(); }
     else if (d.feld) { tFeld = d.feld; malTabelle(); $('feldInfo').scrollIntoView({ block: 'nearest' }); }
     else if (d.einsatz) { D.abend.einsatz = +d.einsatz; sichern(); malSpielen(); }
     else if (d.budget) { if (laeuft) return;
-      const h = D.hand, angefangen = D.abend.runden || h && (h.tipp || h.haende.length > 1 || h.haende[0].karten.length > 2); // eine unberührte erste Hand darf ohne Rückfrage weg
+      const h = D.hand, angefangen = D.abend.runden || h && (h.tipp || h.phase === 'bonus' || h.haende.length > 1 || h.haende[0].karten.length > 2); // eine unberührte erste Hand darf ohne Rückfrage weg
       if (tab === 'einsatz' && angefangen && D.abend.chips >= 5 && (!frage || frage.b !== d.budget || Date.now() - frage.seit < SPERRE)) { if (!frage || frage.b !== d.budget) frage = { b: d.budget, seit: Date.now() }; return malEinsatz(); }
       frage = null; D.abend = neuerAbend(+d.budget); vorher = null; sichern(); neueRunde(); zeig('spielen'); }
     else if (d.akt === 'neu' && !laeuft) neueRunde();
@@ -278,7 +290,7 @@
     else if (d.akt === 'korrigieren') ausfuehren(offenerFehler);
     else if (d.akt === 'ohneVers') nachVers();
     else if (d.akt === 'tipp' && !laeuft && spiel.phase === 'spieler') { tippGenutzt = true; handSichern(); const e = spiel.richtig(), o = spiel.optionen(), k = spiel.h.karten; const [t, z] = lehrzeile(e, k, o); tafel = `<strong>Tipp: ${E.NAME[e.zug]}</strong><p>${E.merksatz(t, z, spiel.regeln)}</p>${z ? zeileHTML(t, z, e.spalte, spiel.regeln, e.zug) : ''}`; malSpielen(); }
-    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = Date.now(); b.textContent = 'Wirklich löschen'; } else if (Date.now() - loeschen > 600) { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter, tisch: D.tisch, schlange: [], einsatzPlan: [0, 0], abend: D.abend, hand: D.hand }; sichern(); malTabelle(); } }
+    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = Date.now(); b.textContent = 'Wirklich löschen'; } else if (Date.now() - loeschen > 600) { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter, tisch: D.tisch, schlange: [], einsatzPlan: [0, 0], abend: D.abend, hand: D.hand, bonus: D.bonus }; sichern(); malTabelle(); } }
   }
   // Ändert eine Tischregel die richtige Antwort, gilt das Feld wieder als ungelernt
   const neuLernen = f => f.forEach(k => delete D.stat[k]);
@@ -289,6 +301,7 @@
   }
   $('rDas').onchange = e => { D.regeln.das = e.target.checked; neuLernen(DAS_FELDER); uebung = null; sichern(); malTabelle(); };
   $('rAuf').onchange = e => { D.regeln.aufgeben = e.target.checked; neuLernen(AUF_FELDER); uebung = null; sichern(); malTabelle(); };
+  $('rBonus').onchange = e => { D.bonus = spiel.bonusFrage = e.target.checked; handSichern(); };
   addEventListener('resize', () => zeig(tab));
 
   if (!fortsetzen()) neueRunde(); zeig('spielen');

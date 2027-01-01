@@ -7,6 +7,7 @@ Web-App fürs Handy: Blackjack spielen und dabei die Basisstrategie lernen. Jede
 - **Spielen:** ganze Runden, Rückmeldung nach jedem Zug.
 - **Üben:** einzelne Hände, Falsches kommt häufiger.
 - **Einsatz:** ein Abend mit 100, 150 oder 200 Chips (1 Chip = CHF 1), Einsatzplan dazu, Hinweis bei zu hohem Einsatz, Spieltipps.
+- **Bust Bonus:** nach den eigenen Zügen kaufen, bevor der Dealer zieht (2:1), unter «Einsatz» abschaltbar.
 - Nach jeder Hand: wie oft sich der Dealer überkauft und ob sich der Bust Bonus lohnt.
 - **Tabelle:** Strategie mit Grund je Feld, Tischregeln.
 

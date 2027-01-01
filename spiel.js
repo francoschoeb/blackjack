@@ -16,6 +16,7 @@
   class Spiel {
     constructor(regeln, zufall) {
       this.einsatz = 10; this.chips = Infinity; // chips = was vor der Runde auf dem Tisch liegt, begrenzt Verdoppeln und Teilen
+      this.bonusFrage = false; this.bonus = 0; // Bust Bonus: nach den Zügen, bevor der Dealer zieht
       this.regeln = Object.assign({ das: true, aufgeben: true }, regeln);
       this.zufall = zufall || Math.random; this.schuh = []; this.phase = 'ende'; this.haende = []; this.dealer = [];
     }
@@ -24,7 +25,7 @@
       if (this.schuh.length < DECKS * 52 / 4) { this.schuh = neuerSchuh(this.zufall); this.gemischt = true; } else this.gemischt = false;
       const a = this.zieh(), o = this.zieh(), b = this.zieh();
       this.haende = [hand([a, b], this.einsatz)]; this.dealer = [o]; this.aktiv = 0;
-      this.versichert = false; this.ergebnis = null;
+      this.versichert = false; this.ergebnis = null; this.bonus = 0;
       if (o.r === 'A') this.phase = 'versicherung'; else this.pruefen();
     }
     versichern(ja) {
@@ -36,14 +37,14 @@
       this.phase = 'spieler';
     }
     // Laufende Hand sichern und wieder aufnehmen, damit ein Neustart den Einsatz nicht verschwinden lässt
-    stand() { const { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln } = this; return { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln }; }
+    stand() { const { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln, bonusFrage } = this; return { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln, bonusFrage }; }
     laden(s) {
       const karte = k => k && RAENGE.includes(k.r) && k.s >= 0 && k.s < 4;
-      if (!s || !['spieler', 'versicherung'].includes(s.phase) || !(s.chips >= s.einsatz) || !Array.isArray(s.schuh) || !s.schuh.every(karte) || !Array.isArray(s.dealer) || s.dealer.length !== 1 || !karte(s.dealer[0])
-        || !Array.isArray(s.haende) || !s.haende[s.aktiv] || !s.haende.every(h => h.einsatz > 0 && Array.isArray(h.karten) && h.karten.length > 1 && h.karten.every(karte))) return false;
-      Object.assign(this, s, { versichert: false, ergebnis: null }); return true;
+      if (!s || !['spieler', 'versicherung', 'bonus'].includes(s.phase) || !(s.chips >= s.einsatz) || !Array.isArray(s.schuh) || !s.schuh.every(karte) || !Array.isArray(s.dealer) || s.dealer.length !== 1 || !karte(s.dealer[0])
+        || !Array.isArray(s.haende) || !s.haende.length || (s.phase !== 'bonus' && !s.haende[s.aktiv]) || !s.haende.every(h => h.einsatz > 0 && Array.isArray(h.karten) && h.karten.length > 1 && h.karten.every(karte))) return false;
+      Object.assign(this, s, { versichert: false, ergebnis: null, bonus: 0 }); return true;
     }
-    get frei() { return this.chips - this.haende.reduce((s, h) => s + h.einsatz, 0); }
+    get frei() { return this.chips - this.haende.reduce((s, h) => s + h.einsatz, 0) - this.bonus; }
     get h() { return this.haende[this.aktiv]; }
     optionen() {
       const h = this.h, zwei = h.karten.length === 2, reicht = this.frei >= h.einsatz;
@@ -73,8 +74,16 @@
       return true;
     }
     dealerZug() {
+      if (this.bonusFrage && this.frei >= 5) this.phase = 'bonus'; else this.ziehen();
+    }
+    bonusSetzen(betrag) { // 0: keine Wette
+      if (this.phase !== 'bonus' || !(betrag >= 0) || betrag > this.frei) return false;
+      this.bonus = betrag; this.ziehen(); return true;
+    }
+    ziehen() {
       const bj = istBJ(this.haende[0].karten) && !this.haende[0].ausTeilung;
-      if (bj) { if (S.wert(this.dealer[0]) >= 10) this.dealer.push(this.zieh()); } // nur noch offen, ob auch der Dealer Blackjack hat
+      if (this.bonus) while (S.summe(this.dealer).t < 17) this.dealer.push(this.zieh()); // die Wette läuft auch, wenn deine Hand schon entschieden ist
+      else if (bj) { if (S.wert(this.dealer[0]) >= 10) this.dealer.push(this.zieh()); } // nur noch offen, ob auch der Dealer Blackjack hat
       else if (this.haende.some(h => !h.aufgegeben && S.summe(h.karten).t <= 21)) while (S.summe(this.dealer).t < 17) this.dealer.push(this.zieh());
       this.abrechnen();
     }
@@ -94,7 +103,8 @@
         total += h.gewinn;
       }
       const vers = this.versichert ? (dBJ ? this.einsatz : -this.einsatz / 2) : 0;
-      this.ergebnis = { total: total + vers, versicherung: vers, dealerBJ: dBJ, drilling };
+      const bonus = !this.bonus || dBJ ? 0 : d > 21 ? this.bonus * 2 : -this.bonus; // 2:1, bei Blackjack des Dealers zurück
+      this.ergebnis = { total: total + vers + bonus, bonus, versicherung: vers, dealerBJ: dBJ, drilling };
       this.phase = 'ende';
     }
   }

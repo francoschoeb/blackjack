@@ -78,7 +78,7 @@
   }
   // Nebenwette Bust Bonus mit 2:1 (Winterthur): lohnt sich ab 33,3 %, gesetzt wird erst, wenn die Dealerkarte offen liegt
   const wette = d => 'bei 2:1: ' + (BUST[d] * 3 > 100 ? 'ja' : 'nein');
-  const bust = d => `<p class="bust">Mit ${d === 'A' ? 'Ass' : d} überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}.</p>`;
+  const bust = (d, gekauft) => `<p class="bust">${gekauft ? `Bust Bonus <b>${gekauft}</b>. ` : ''}Mit ${d === 'A' ? 'Ass' : d} überkauft: <b>${BUST[d]} %</b>${gekauft ? (BUST[d] * 3 > 100 ? ', genug' : ', zu wenig') : '. Bust Bonus ' + wette(d)}.</p>`;
   const bustKurz = d => `<span class="bust"> überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}</span>`;
   // Hinweis zu Beginn der Runde, wenn der Einsatz über dem Plan liegt
   function einsatzHinweis(einsatz, chips, vorher) { // vorher: { einsatz, gewinn } der letzten Runde
