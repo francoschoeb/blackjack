@@ -73,8 +73,8 @@
     if (schwach) return `Nur Zehnerkarten überkaufen dich, rund ${ueber} %. Der Dealer ist mit ${dn(d)} noch nicht schwach genug zum Stehen.`;
     return nichtR + `Der Dealer überkauft sich mit ${dn(d)} nur in rund ${b} %. Wer mit ${t} steht, gewinnt nur dann.`;
   }
-  // Nebenwette Bust Bonus: 2:1 lohnt sich ab 33,3 %, 1:1 ab 50 %, 3:1 ab 25 %
-  const wette = d => BUST[d] * 3 > 100 ? '2:1 ja, 1:1 nein' : '2:1 nein';
+  // Nebenwette Bust Bonus mit 2:1 (Winterthur): lohnt sich ab 33,3 %, gesetzt wird erst, wenn die Dealerkarte offen liegt
+  const wette = d => '2:1: ' + (BUST[d] * 3 > 100 ? 'ja' : 'nein');
   const bust = d => `<p class="bust">Mit ${d === 'A' ? 'Ass' : d} überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}.</p>`;
   const bustKurz = d => `<span class="bust"> überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}</span>`;
   g.Erklaerung = { merksatz, grund, bust, bustKurz, NAME, BUST, gg };
