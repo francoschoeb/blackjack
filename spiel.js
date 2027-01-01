@@ -2,7 +2,7 @@
 (function (g) {
   const S = g.Strategie || require('./strategie.js');
   const RAENGE = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-  const DECKS = 6, EINSATZ = 10, MAX_HAENDE = 4;
+  const DECKS = 6, MAX_HAENDE = 4;
 
   function neuerSchuh(zufall = Math.random) {
     const k = [];
@@ -11,10 +11,11 @@
     return k;
   }
   const istBJ = k => k.length === 2 && S.summe(k).t === 21;
-  const hand = (karten, ausTeilung) => ({ karten, einsatz: EINSATZ, ausTeilung: !!ausTeilung, fertig: false, aufgegeben: false, verdoppelt: false });
+  const hand = (karten, einsatz, ausTeilung) => ({ karten, einsatz, ausTeilung: !!ausTeilung, fertig: false, aufgegeben: false, verdoppelt: false });
 
   class Spiel {
     constructor(regeln, zufall) {
+      this.einsatz = 10; this.chips = Infinity; // chips = was vor der Runde auf dem Tisch liegt, begrenzt Verdoppeln und Teilen
       this.regeln = Object.assign({ das: true, aufgeben: true }, regeln);
       this.zufall = zufall || Math.random; this.schuh = []; this.phase = 'ende'; this.haende = []; this.dealer = [];
     }
@@ -22,25 +23,34 @@
     start() {
       if (this.schuh.length < DECKS * 52 / 4) { this.schuh = neuerSchuh(this.zufall); this.gemischt = true; } else this.gemischt = false;
       const a = this.zieh(), o = this.zieh(), b = this.zieh();
-      this.haende = [hand([a, b])]; this.dealer = [o]; this.aktiv = 0;
+      this.haende = [hand([a, b], this.einsatz)]; this.dealer = [o]; this.aktiv = 0;
       this.versichert = false; this.ergebnis = null;
       if (o.r === 'A') this.phase = 'versicherung'; else this.pruefen();
     }
     versichern(ja) {
       if (this.phase !== 'versicherung') return;
-      this.versichert = ja; this.pruefen();
+      this.versichert = ja && this.frei >= this.einsatz / 2; this.pruefen();
     }
     pruefen() {
       if (istBJ(this.haende[0].karten)) { this.haende[0].fertig = true; return this.dealerZug(); }
       this.phase = 'spieler';
     }
+    // Laufende Hand sichern und wieder aufnehmen, damit ein Neustart den Einsatz nicht verschwinden lässt
+    stand() { const { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln } = this; return { schuh, phase, haende, dealer, aktiv, einsatz, chips, regeln }; }
+    laden(s) {
+      const karte = k => k && RAENGE.includes(k.r) && k.s >= 0 && k.s < 4;
+      if (!s || !['spieler', 'versicherung'].includes(s.phase) || !(s.chips >= s.einsatz) || !Array.isArray(s.schuh) || !s.schuh.every(karte) || !Array.isArray(s.dealer) || s.dealer.length !== 1 || !karte(s.dealer[0])
+        || !Array.isArray(s.haende) || !s.haende[s.aktiv] || !s.haende.every(h => h.einsatz > 0 && Array.isArray(h.karten) && h.karten.length > 1 && h.karten.every(karte))) return false;
+      Object.assign(this, s, { versichert: false, ergebnis: null }); return true;
+    }
+    get frei() { return this.chips - this.haende.reduce((s, h) => s + h.einsatz, 0); }
     get h() { return this.haende[this.aktiv]; }
     optionen() {
-      const h = this.h, zwei = h.karten.length === 2;
+      const h = this.h, zwei = h.karten.length === 2, reicht = this.frei >= h.einsatz;
+      const D = zwei && (!h.ausTeilung || this.regeln.das), P = S.istPaar(h.karten) && this.haende.length < MAX_HAENDE;
       return {
         H: true, S: true,
-        D: zwei && (!h.ausTeilung || this.regeln.das),
-        P: S.istPaar(h.karten) && this.haende.length < MAX_HAENDE,
+        D: D && reicht, P: P && reicht, knapp: !reicht && (D || P), // knapp: erlaubt, aber zu wenig Chips
         R: zwei && !h.ausTeilung && this.haende.length === 1 && this.regeln.aufgeben && this.dealer[0].r !== 'A',
       };
     }
@@ -54,7 +64,7 @@
       else if (z === 'R') { h.aufgegeben = true; h.fertig = true; }
       else if (z === 'P') {
         const asse = h.karten[0].r === 'A';
-        const n = [hand([h.karten[0], this.zieh()], true), hand([h.karten[1], this.zieh()], true)];
+        const n = [hand([h.karten[0], this.zieh()], h.einsatz, true), hand([h.karten[1], this.zieh()], h.einsatz, true)];
         for (const x of n) if (asse || S.summe(x.karten).t === 21) x.fertig = true; // geteilte Asse: je eine Karte
         this.haende.splice(this.aktiv, 1, ...n);
       }
@@ -80,10 +90,10 @@
         else if (d > 21 || t > d) [h.ausgang, h.gewinn] = ['gewonnen', h.einsatz];
         else if (t === d) [h.ausgang, h.gewinn] = ['unentschieden', 0];
         else [h.ausgang, h.gewinn] = ['verloren', -h.einsatz];
-        if (!h.ausTeilung && h.karten.length === 3 && h.karten.every(k => k.r === '7')) { drilling = EINSATZ; h.gewinn += EINSATZ; } // Prämie 1:1
+        if (!h.ausTeilung && h.karten.length === 3 && h.karten.every(k => k.r === '7')) { drilling = h.einsatz; h.gewinn += h.einsatz; } // Prämie 1:1
         total += h.gewinn;
       }
-      const vers = this.versichert ? (dBJ ? EINSATZ : -EINSATZ / 2) : 0;
+      const vers = this.versichert ? (dBJ ? this.einsatz : -this.einsatz / 2) : 0;
       this.ergebnis = { total: total + vers, versicherung: vers, dealerBJ: dBJ, drilling };
       this.phase = 'ende';
     }

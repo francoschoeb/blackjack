@@ -41,4 +41,17 @@ s = mit([10,6,6,10]); s.zug('H'); assert.equal(s.ergebnis.total,-10); assert.equ
 s = mit(['A',6,'A','K',9,10,10]); s.zug('P'); assert.equal(s.phase,'ende'); assert.equal(s.haende[0].gewinn,10); // 21 nach Teilen: 1:1
 s = mit([8,6,8,8,8,3,10,2,9]); s.zug('P'); assert.equal(s.haende.length,2); s.zug('P'); assert.equal(s.haende.length,3); s.zug('S'); s.zug('S'); s.zug('P'); assert.equal(s.haende.length,4); assert.equal(s.optionen().R,false); assert.equal(s.optionen().P,false);
 s = mit([8,6,8,3,3],{das:false}); s.zug('P'); assert.equal(s.optionen().D,false);
+// Chips begrenzen Verdoppeln und Teilen; Einsatzplan
+{ const k = (karten, chips, einsatz = 5) => { const s = new Spiel(); s.einsatz = einsatz; s.chips = chips; s.schuh = Array(200).fill(0).map(() => K(5)[0]).concat(K(...karten).reverse()); s.start(); return s; };
+  s = k([6,6,5,9], 9); assert.equal(s.optionen().D, false); assert.equal(s.optionen().knapp, true); assert.equal(s.richtig().zug, 'H');
+  s = k([6,6,5,9], 10); assert.equal(s.optionen().D, true); assert.equal(s.optionen().knapp, false); s.zug('D'); assert.equal(s.frei, 0);
+  s = k([8,10,8], 5); assert.equal(s.richtig().zug, 'R'); s.zug('R'); assert.equal(s.ergebnis.total, -2.5);
+  s = k([8,9,8], 5); assert.equal(s.richtig().zug, 'R'); s = k([7,10,7], 5); assert.equal(s.richtig().zug, 'H');
+  s = k([8,6,8,8,3], 12); s.zug('P'); assert.equal(s.optionen().P, false); assert.equal(s.optionen().knapp, true);
+  s = k(['A',5,'K'], 5); assert.equal(s.ergebnis.total, 7.5); s = k([7,10,7,7,8], 20); s.zug('H'); assert.equal(s.ergebnis.total, 10);
+  s = k([10,'A',9,10], 5); s.versichern(true); assert.equal(s.versichert, false); s.zug('S'); assert.equal(s.ergebnis.total, -5); // zu wenig Chips zum Versichern
+  s = k([8,6,8,8,3,2,10,10,10], 40); s.zug('P'); const c = new Spiel(); assert.equal(c.laden(JSON.parse(JSON.stringify(s.stand()))), true); // gespeicherte Hand läuft gleich weiter
+  for (const x of [s, c]) while (x.phase === 'spieler') x.zug('S'); assert.deepEqual([c.haende, c.dealer, c.ergebnis], [s.haende, s.dealer, s.ergebnis]);
+  for (const x of [null, {}, { ...k([10,6,5], 9).stand(), dealer: [] }, { ...k([10,6,5], 9).stand(), chips: null }]) assert.equal(new Spiel().laden(x), false);
+  assert.deepEqual([5,100,150,200,299,300,449,450,599,600,2000].map(S.einsatzPlan), [5,5,5,5,5,10,10,15,15,20,20]); }
 console.log('ok', n, 'Tabellenfälle,', verglichen, 'gegen den Rechner, und Ablauf');

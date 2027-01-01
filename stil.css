@@ -90,6 +90,12 @@ details[open] summary::after{content:"–"}
 .raster .c-R{font-size:12px}
 .dealer .bust{white-space:nowrap}@media(max-width:429px){.dealer p:has(.bust),.tafel .bust{font-size:14px}}@media(max-width:359px){.dealer p:has(.bust){font-size:12px}.tafel .bust{font-size:13px}}
 .tafel .bust{margin-top:7px}.bust b{font-weight:600;color:var(--gold)}
-.bustliste{margin:10px 0}.bustliste div:not(.bustzeilen){display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0;border-bottom:1px solid #f6efd522}.bustliste b{font-weight:600}
+.liste{margin:10px 0}.liste div:not(.zeilen){display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0;border-bottom:1px solid #f6efd522}.liste b{font-weight:600}
 .unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tafel .zeichen{font-size:13px;line-height:1.2;margin-top:5px}.zeichen b{font-weight:600}
+.liste.zwei div{grid-template-columns:1fr 1fr!important}.liste div:has(>:nth-child(4)):not(.zeilen){grid-template-columns:1.9fr 1fr 1fr 1fr!important;align-items:center}
+.kasse{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;font-size:14px;line-height:1.25;pointer-events:none}.kasse p+p{text-align:right}.kasse b{display:block;font-size:18px;font-weight:600;color:var(--gold)}
+.einsatz{grid-column:1/-1;display:grid;grid-template-columns:1.2fr repeat(4,1fr);gap:6px;align-items:center;font-size:15px}
+.knoepfe .einsatz button{grid-column:auto;height:44px;background:#062a1b80;color:var(--creme);font-size:16px}.knoepfe .einsatz [aria-pressed=true]{background:var(--gold);color:var(--dunkel)}.knoepfe .einsatz button:disabled{color:#f6efd566}
+.zuviel{color:#ffab9d;font-weight:600}
+#abend .knoepfe{margin-top:8px}

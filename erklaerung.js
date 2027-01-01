@@ -35,7 +35,7 @@
 
   function grund(e, karten, opt, regeln) {
     const r = S.rang(karten[0]), c = S.istPaar(karten) && !opt.P && S.PAARE[r + ',' + r][S.SPALTEN.indexOf(e.spalte)], voll = c === 'Y' || (c === 'V' && regeln.das);
-    return (voll ? 'Die App teilt nur bis vier Hände. ' : '') + begruendung(e, karten, opt, regeln);
+    return (voll ? (opt.knapp ? 'Zum Teilen reichen deine Chips nicht. ' : 'Die App teilt nur bis vier Hände. ') : '') + begruendung(e, karten, opt, regeln);
   }
   function begruendung(e, karten, opt, regeln) {
     const das = regeln.das;
@@ -63,7 +63,7 @@
       const zehn = `Fast jede dritte Karte zählt 10 und bringt dich auf ${t + 10}.`;
       return schwach ? `${zehn} Der Dealer ist mit ${dn(d)} schwach.` : `${zehn} Das ist auch gegen ${gg(d)} ein Vorteil.`;
     }
-    const nichtD = (e.code === 'D' || e.code === 'Ds') ? (karten.length > 2 ? 'Verdoppeln geht nur mit zwei Karten. ' : 'Verdoppeln ist hier nicht erlaubt. ') : '';
+    const nichtD = (e.code === 'D' || e.code === 'Ds') ? (opt.knapp ? 'Zum Verdoppeln reichen deine Chips nicht. ' : karten.length > 2 ? 'Verdoppeln geht nur mit zwei Karten. ' : 'Verdoppeln ist hier nicht erlaubt. ') : '';
     const nichtR = !weich && regeln.aufgeben && !opt.R && (S.AUFGEBEN[t] || []).includes(d) ? (karten.length === 2 ? 'Nach dem Teilen kannst du nicht aufgeben. ' : 'Aufgeben geht nur mit den ersten zwei Karten. ') : '';
     if (e.zug === 'S') {
       if (weich) return t >= 19 ? nichtD + `${t} ist stark. Eine weitere Karte macht die Hand meistens schlechter.` : nichtD + (schwach ? `18 ist gut genug, und der Dealer ist mit ${dn(d)} schwach.` : `18 hält gegen ${gg(d)} gut mit. Eine weitere Karte macht die Hand eher schlechter.`);
@@ -77,9 +77,15 @@
     return nichtR + `Der Dealer überkauft sich mit ${dn(d)} nur in rund ${b} %. Wer mit ${t} steht, gewinnt nur dann.`;
   }
   // Nebenwette Bust Bonus mit 2:1 (Winterthur): lohnt sich ab 33,3 %, gesetzt wird erst, wenn die Dealerkarte offen liegt
-  const wette = d => '2:1: ' + (BUST[d] * 3 > 100 ? 'ja' : 'nein');
+  const wette = d => 'bei 2:1: ' + (BUST[d] * 3 > 100 ? 'ja' : 'nein');
   const bust = d => `<p class="bust">Mit ${d === 'A' ? 'Ass' : d} überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}.</p>`;
   const bustKurz = d => `<span class="bust"> überkauft: <b>${BUST[d]} %</b>. Bust Bonus ${wette(d)}</span>`;
-  g.Erklaerung = { merksatz, grund, bust, bustKurz, NAME, BUST, gg };
+  // Hinweis zu Beginn der Runde, wenn der Einsatz über dem Plan liegt
+  function einsatzHinweis(einsatz, chips, vorher) { // vorher: { einsatz, gewinn } der letzten Runde
+    const plan = S.einsatzPlan(chips); if (einsatz <= plan) return '';
+    const erhoeht = vorher && einsatz > vorher.einsatz;
+    return `<p class="schlecht">Einsatz ${einsatz} ist zu hoch, der Plan sagt ${plan}.</p><p>` + (erhoeht && vorher.gewinn < 0 ? 'Nach einem Verlust erhöhen holt nichts zurück. Die nächste Hand ist nicht besser als die letzte.' : erhoeht && vorher.gewinn > 0 ? 'Ein Gewinn macht die nächste Hand nicht besser. Erhöhe erst, wenn genug Chips da sind.' : 'So sind deine Chips nach wenigen schlechten Händen weg.') + '</p>';
+  }
+  g.Erklaerung = { einsatzHinweis, merksatz, grund, bust, bustKurz, NAME, BUST, gg };
   if (typeof module !== 'undefined') module.exports = g.Erklaerung;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

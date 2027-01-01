@@ -60,7 +60,8 @@
       if (code === 'Y' || (code === 'V' && das)) return { zug: 'P', tab: 'paar', zeile, spalte: sp, code };
       if (code === 'R' && opt.R) return { zug: 'R', tab: 'paar', zeile, spalte: sp, code };
     }
-    if (!weich && opt.R && !istPaar(karten) && AUFGEBEN[t] && AUFGEBEN[t].includes(sp)) return { zug: 'R', tab: 'hart', zeile: String(t), spalte: sp, code: 'R' };
+    // Paare stehen in der Paartabelle; nur 8,8 ohne Teilen (zu wenig Chips) spielt man wie jede 16
+    if (!weich && opt.R && (!istPaar(karten) || (t === 16 && !opt.P)) && AUFGEBEN[t] && AUFGEBEN[t].includes(sp)) return { zug: 'R', tab: 'hart', zeile: String(t), spalte: sp, code: 'R' };
     let tab, zeile;
     if (weich) { tab = 'weich'; zeile = t >= 20 ? 'A,9' : t === 12 ? null : 'A,' + (t - 11); }
     else { tab = 'hart'; zeile = t >= 17 ? '17' : t <= 8 ? '8' : String(t); }
@@ -77,6 +78,10 @@
     return ['hart', t >= 17 ? '17' : t <= 8 ? '8' : String(t), sp];
   }
 
-  g.Strategie = { SPALTEN, PAARE, WEICH, HART, AUFGEBEN, TABELLEN, wert, rang, summe, istPaar, richtig, feld };
+  // Einsatzplan: ein Dreissigstel der Chips, auf 5 abgerundet, mindestens 5 (Tischminimum), höchstens 20 (Auswahl der App)
+  const EINSAETZE = [5, 10, 15, 20];
+  const einsatzPlan = chips => Math.min(20, Math.max(5, Math.floor(chips / 150) * 5));
+
+  g.Strategie = { EINSAETZE, einsatzPlan, SPALTEN, PAARE, WEICH, HART, AUFGEBEN, TABELLEN, wert, rang, summe, istPaar, richtig, feld };
   if (typeof module !== 'undefined') module.exports = g.Strategie;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
