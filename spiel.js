@@ -1,4 +1,4 @@
-// Spielablauf: 6 Decks, Dealer zieht bei weicher 17, prüft auf Blackjack, Blackjack zahlt 3:2. Ohne Oberfläche.
+// Spielablauf wie im Swiss Casino Winterthur: Dealer nimmt zuerst nur eine Karte und steht bei jeder 17, Blackjack zahlt 3:2. Ohne Oberfläche.
 (function (g) {
   const S = g.Strategie || require('./strategie.js');
   const RAENGE = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -21,8 +21,8 @@
     zieh() { if (!this.schuh.length) this.schuh = neuerSchuh(this.zufall); return this.schuh.pop(); }
     start() {
       if (this.schuh.length < DECKS * 52 / 4) { this.schuh = neuerSchuh(this.zufall); this.gemischt = true; } else this.gemischt = false;
-      const a = this.zieh(), o = this.zieh(), b = this.zieh(), v = this.zieh();
-      this.haende = [hand([a, b])]; this.dealer = [o, v]; this.aktiv = 0;
+      const a = this.zieh(), o = this.zieh(), b = this.zieh();
+      this.haende = [hand([a, b])]; this.dealer = [o]; this.aktiv = 0;
       this.versichert = false; this.ergebnis = null;
       if (o.r === 'A') this.phase = 'versicherung'; else this.pruefen();
     }
@@ -30,8 +30,8 @@
       if (this.phase !== 'versicherung') return;
       this.versichert = ja; this.pruefen();
     }
-    pruefen() { // Dealer schaut bei 10 oder Ass nach, danach erst zieht der Spieler
-      if (istBJ(this.dealer) || istBJ(this.haende[0].karten)) { this.haende[0].fertig = true; return this.abrechnen(); }
+    pruefen() {
+      if (istBJ(this.haende[0].karten)) { this.haende[0].fertig = true; return this.dealerZug(); }
       this.phase = 'spieler';
     }
     get h() { return this.haende[this.aktiv]; }
@@ -41,7 +41,7 @@
         H: true, S: true,
         D: zwei && (!h.ausTeilung || this.regeln.das),
         P: S.istPaar(h.karten) && this.haende.length < MAX_HAENDE,
-        R: zwei && !h.ausTeilung && this.haende.length === 1 && this.regeln.aufgeben,
+        R: zwei && !h.ausTeilung && this.haende.length === 1 && this.regeln.aufgeben && this.dealer[0].r !== 'A',
       };
     }
     richtig() { return S.richtig(this.h.karten, this.dealer[0], this.optionen(), this.regeln.das); }
@@ -63,14 +63,14 @@
       return true;
     }
     dealerZug() {
-      if (this.haende.some(h => !h.aufgegeben && S.summe(h.karten).t <= 21)) {
-        for (;;) { const { t, weich } = S.summe(this.dealer); if (t > 17 || (t === 17 && !weich)) break; this.dealer.push(this.zieh()); }
-      }
+      const bj = istBJ(this.haende[0].karten) && !this.haende[0].ausTeilung;
+      if (bj) { if (S.wert(this.dealer[0]) >= 10) this.dealer.push(this.zieh()); } // nur noch offen, ob auch der Dealer Blackjack hat
+      else if (this.haende.some(h => !h.aufgegeben && S.summe(h.karten).t <= 21)) while (S.summe(this.dealer).t < 17) this.dealer.push(this.zieh());
       this.abrechnen();
     }
     abrechnen() {
       const d = S.summe(this.dealer).t, dBJ = istBJ(this.dealer);
-      let total = 0;
+      let total = 0, drilling = 0;
       for (const h of this.haende) {
         const t = S.summe(h.karten).t, bj = istBJ(h.karten) && !h.ausTeilung;
         if (h.aufgegeben) [h.ausgang, h.gewinn] = ['aufgegeben', -h.einsatz / 2];
@@ -80,10 +80,11 @@
         else if (d > 21 || t > d) [h.ausgang, h.gewinn] = ['gewonnen', h.einsatz];
         else if (t === d) [h.ausgang, h.gewinn] = ['unentschieden', 0];
         else [h.ausgang, h.gewinn] = ['verloren', -h.einsatz];
+        if (!h.ausTeilung && h.karten.length === 3 && h.karten.every(k => k.r === '7')) { drilling = EINSATZ; h.gewinn += EINSATZ; } // Prämie 1:1
         total += h.gewinn;
       }
       const vers = this.versichert ? (dBJ ? EINSATZ : -EINSATZ / 2) : 0;
-      this.ergebnis = { total: total + vers, versicherung: vers, dealerBJ: dBJ };
+      this.ergebnis = { total: total + vers, versicherung: vers, dealerBJ: dBJ, drilling };
       this.phase = 'ende';
     }
   }

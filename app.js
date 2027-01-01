@@ -26,11 +26,10 @@
   const WORT = { H: 'Karte', S: 'Stehen', D: 'Verdoppeln', Ds: 'Verdoppeln', Y: 'Teilen', N: 'Nicht teilen', SUR: 'Aufgeben' };
   let tab = 'spielen', loeschen = 0, fokusWunsch = false, neuLaden = false;
   const gesehen = new WeakSet();
-  function kartenHTML(karten, w, breite, zu) {
+  function kartenHTML(karten, w, breite) {
     const n = karten.length, schritt = n > 1 ? Math.min(w + 6, (breite - w) / (n - 1)) : 0;
     return `<div class="reihe" style="--w:${w}px">` + karten.map((k, i) => {
       const m = i ? ` style="margin-left:${schritt - w}px"` : '', neu = gesehen.has(k) ? '' : ' neu';
-      if (zu && i === 1) return `<div class="k zu"${m} role="img" aria-label="verdeckte Karte"></div>`;
       gesehen.add(k);
       return `<div class="k${neu}${ROT(k) ? ' rot' : ''}"${m} role="img" aria-label="${FNAME[k.s]} ${k.r}"><b>${k.r}</b><small>${FARBE[k.s]}${text}</small><i>${FARBE[k.s]}${text}</i></div>`;
     }).join('') + '</div>';
@@ -56,6 +55,7 @@
     return z + `<p class="zeichen">${[...da].map(x => `<b>${x}</b> ${WORT[x]}`).join(' &nbsp; ')}</p>`;
   }
   function zeichen(tab, zeile, c, regeln) {
+    if (S.TABELLEN[tab][zeile][S.SPALTEN.indexOf(c)] === 'R') return regeln.aufgeben ? 'SUR' : 'N';
     if (tab === 'hart' && regeln.aufgeben && S.AUFGEBEN[zeile] && S.AUFGEBEN[zeile].includes(c)) return 'SUR';
     const x = S.TABELLEN[tab][zeile][S.SPALTEN.indexOf(c)];
     return x === 'V' ? (regeln.das ? 'Y' : 'N') : x;
@@ -84,9 +84,9 @@
   function malSpielen() {
     if (tab !== 'spielen') return; // beide Reiter teilen sich den Tisch
     const g = spiel, ende = g.phase === 'ende', zeigen = ende && !laeuft, n = g.haende.length, breit = Math.min(innerWidth, 520) - 24;
-    const dk = ende ? g.dealer.slice(0, Math.max(2, offenBis)) : g.dealer, zu = offenBis < 2;
-    $('dealer').innerHTML = kartenHTML(dk, mass(66, 56, 42), breit, zu);
-    $('dealerText').textContent = 'Dealer ' + (zu ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
+    const dk = g.dealer.slice(0, offenBis);
+    $('dealer').innerHTML = kartenHTML(dk, mass(66, 56, 42), breit);
+    $('dealerText').textContent = 'Dealer ' + (dk.length < 2 ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
     const w = n === 1 ? mass(84, 68, 52) : n === 2 ? mass(58, 58, 46) : mass(46, 33, 30);
     $('tisch').classList.toggle('viele', n > 2); $('haende').className = `n${n}${n > 1 ? ' mehr' : ''}`;
     $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${zeigen && n > 1 ? S.summe(h.karten).t : handText(h.karten, h.ausTeilung) + (h.verdoppelt ? ', verdoppelt' : '')}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
@@ -119,7 +119,7 @@
     for (offenBis = 2; ; offenBis++) { malSpielen(); if (offenBis >= ziehen) break; await warte(550); }
     await warte(250); laeuft = false;
     const kopf = e.total > 0 ? `Gewonnen ${vz(e.total)}` : e.total < 0 ? `Verloren ${vz(e.total)}` : 'Unentschieden';
-    const zusatz = e.dealerBJ ? '<p>Der Dealer hat Blackjack.</p>' : '';
+    const zusatz = e.dealerBJ ? '<p>Der Dealer hat Blackjack.</p>' : e.drilling ? `<p>Drei Siebner: ${e.drilling} extra.</p>` : '';
     tafel = `<strong>${kopf}</strong>${zusatz}${letzte}${E.bust(S.rang(spiel.dealer[0]))}`;
     malSpielen();
   }
@@ -175,7 +175,7 @@
     uTafel = `<strong>Was ist richtig?</strong><p>${da} von ${pool.length} Feldern sitzen. Ein Feld sitzt, wenn du es zweimal in Folge richtig spielst.</p>${D.nr <= 20 ? WEICH : ''}`;
     malUeben();
   }
-  const uOpt = u => ({ H: true, S: true, D: true, P: S.istPaar(u.k), R: u.regeln.aufgeben });
+  const uOpt = u => ({ H: true, S: true, D: true, P: S.istPaar(u.k), R: u.regeln.aufgeben && u.f[2] !== 'A' });
   function malUeben() {
     const u = uebung, breit = Math.min(innerWidth, 520) - 24;
     $('filter').innerHTML = Object.entries(FILTER).map(([k, t]) => `<button data-filter="${k}" aria-pressed="${D.filter === k}">${t}</button>`).join('');
@@ -201,7 +201,7 @@
       zeilen.map(z => `<span>${z === '17' && tTab === 'hart' ? '17+' : z === '8' && tTab === 'hart' ? '8−' : z}</span>` + S.SPALTEN.map(c => { const x = zeichen(tTab, z, c, D.regeln), k = [tTab, z, c].join('|'); return `<button class="c-${x === 'SUR' ? 'R' : x}${schwach(k) ? ' schwach' : ''}${tFeld === k ? ' da' : ''}" data-feld="${k}" aria-pressed="${tFeld === k}" aria-label="${z} gegen ${c}: ${WORT[x]}${schwach(k) ? ', zuletzt falsch' : ''}">${x}</button>`; }).join('')).join('') + '</div>';
     if (tFeld) {
       const [t, z, c] = tFeld.split('|'), karten = t === 'hart' ? z === '17' ? [{ r: '10' }, { r: '7' }] : z === '8' ? [{ r: '5' }, { r: '3' }] : z === '11' ? [{ r: '9' }, { r: '2' }] : z === '10' ? [{ r: '8' }, { r: '2' }] : z === '9' ? [{ r: '7' }, { r: '2' }] : [{ r: '10' }, { r: String(z - 10) }] : z.split(',').map(r => ({ r }));
-      const opt = { D: true, P: t === 'paar', R: D.regeln.aufgeben }, e = S.richtig(karten, { r: c }, opt, D.regeln.das);
+      const opt = { D: true, P: t === 'paar', R: D.regeln.aufgeben && c !== 'A' }, e = S.richtig(karten, { r: c }, opt, D.regeln.das);
       $('feldInfo').innerHTML = `<strong>${E.NAME[e.zug]}</strong>${lehre(e, karten, opt, D.regeln)}`;
     } else $('feldInfo').innerHTML = '<p>Tipp auf ein Feld, um den Grund zu sehen.</p>';
     $('bust').innerHTML = S.SPALTEN.map(c => `<div><span>${c}</span><b>${E.BUST[c]} %</b><span>${E.BUST[c] * 3 > 100 ? 'ja' : 'nein'}</span></div>`).join('');
@@ -240,12 +240,15 @@
     else if (d.akt === 'korrigieren') ausfuehren(offenerFehler);
     else if (d.akt === 'ohneVers') nachVers();
     else if (d.akt === 'tipp' && !laeuft && spiel.phase === 'spieler') { tippGenutzt = true; const e = spiel.richtig(), o = spiel.optionen(), k = spiel.h.karten; const [t, z] = lehrzeile(e, k, o); tafel = `<strong>Tipp: ${E.NAME[e.zug]}</strong><p>${E.merksatz(t, z, spiel.regeln)}</p>${z ? zeileHTML(t, z, e.spalte, spiel.regeln, e.zug) : ''}`; malSpielen(); }
-    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = Date.now(); b.textContent = 'Wirklich löschen'; } else if (Date.now() - loeschen > 600) { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter }; sichern(); malTabelle(); } }
+    else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = Date.now(); b.textContent = 'Wirklich löschen'; } else if (Date.now() - loeschen > 600) { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter, tisch: D.tisch }; sichern(); malTabelle(); } }
   }
   // Ändert eine Tischregel die richtige Antwort, gilt das Feld wieder als ungelernt
   const neuLernen = f => f.forEach(k => delete D.stat[k]);
   const DAS_FELDER = FELDER.filter(([t, z, c]) => t === 'paar' && S.PAARE[z][S.SPALTEN.indexOf(c)] === 'V').map(f => f.join('|'));
-  const AUF_FELDER = Object.entries(S.AUFGEBEN).flatMap(([z, l]) => l.map(c => `hart|${z}|${c}`));
+  const AUF_FELDER = Object.entries(S.AUFGEBEN).flatMap(([z, l]) => l.map(c => `hart|${z}|${c}`)).concat('paar|8,8|10');
+  if (D.tisch !== 'winterthur') { // Umstellung von der US-Tabelle: geänderte Felder neu lernen
+    neuLernen(['hart|11|10', 'hart|11|A', 'hart|14|10', 'hart|16|A', 'weich|A,8|6', 'weich|A,7|2', 'paar|8,8|10', 'paar|8,8|A', 'paar|A,A|A']); D.tisch = 'winterthur'; sichern();
+  }
   $('rDas').onchange = e => { D.regeln.das = e.target.checked; neuLernen(DAS_FELDER); uebung = null; sichern(); malTabelle(); };
   $('rAuf').onchange = e => { D.regeln.aufgeben = e.target.checked; neuLernen(AUF_FELDER); uebung = null; sichern(); malTabelle(); };
   addEventListener('resize', () => zeig(tab));

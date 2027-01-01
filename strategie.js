@@ -1,13 +1,14 @@
-// Basisstrategie: Daten der vier Tabellen und die Entscheidung daraus. Ohne Oberfläche, auch in Node lauffähig.
+// Basisstrategie für Swiss Casino Winterthur (gerechnet mit tests/rechner.js): Daten der vier Tabellen und die Entscheidung daraus. Ohne Oberfläche, auch in Node lauffähig.
 (function (g) {
   const SPALTEN = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
   const z = s => s.trim().split(/\s+/);
+  // R = aufgeben, sonst Karte
   // Y = teilen, V = teilen nur wenn Verdoppeln nach Teilen erlaubt ist (Y/N), N = nicht teilen
   const PAARE = {
-    'A,A': z('Y Y Y Y Y Y Y Y Y Y'),
+    'A,A': z('Y Y Y Y Y Y Y Y Y N'),
     '10,10': z('N N N N N N N N N N'),
     '9,9': z('Y Y Y Y Y N Y Y N N'),
-    '8,8': z('Y Y Y Y Y Y Y Y Y Y'),
+    '8,8': z('Y Y Y Y Y Y Y Y R N'),
     '7,7': z('Y Y Y Y Y Y N N N N'),
     '6,6': z('V Y Y Y Y N N N N N'),
     '5,5': z('N N N N N N N N N N'),
@@ -18,8 +19,8 @@
   // H = Karte, S = stehen, D = verdoppeln sonst Karte, Ds = verdoppeln sonst stehen
   const WEICH = {
     'A,9': z('S S S S S S S S S S'),
-    'A,8': z('S S S S Ds S S S S S'),
-    'A,7': z('Ds Ds Ds Ds Ds S S H H H'),
+    'A,8': z('S S S S S S S S S S'),
+    'A,7': z('S Ds Ds Ds Ds S S H H H'),
     'A,6': z('H D D D D H H H H H'),
     'A,5': z('H H D D D H H H H H'),
     'A,4': z('H H D D D H H H H H'),
@@ -33,12 +34,12 @@
     '14': z('S S S S S H H H H H'),
     '13': z('S S S S S H H H H H'),
     '12': z('H H S S S H H H H H'),
-    '11': z('D D D D D D D D D D'),
+    '11': z('D D D D D D D D H H'),
     '10': z('D D D D D D D D H H'),
     '9': z('H D D D D H H H H H'),
     '8': z('H H H H H H H H H H'),
   };
-  const AUFGEBEN = { '16': ['9', '10', 'A'], '15': ['10'], '14': [] };
+  const AUFGEBEN = { '16': ['9', '10'], '15': ['10'], '14': ['10'] };
   const TABELLEN = { paar: PAARE, weich: WEICH, hart: HART };
 
   const wert = k => k.r === 'A' ? 11 : (k.r === 'J' || k.r === 'Q' || k.r === 'K') ? 10 : +k.r;
@@ -57,8 +58,9 @@
     if (istPaar(karten) && opt.P) {
       const zeile = rang(karten[0]) + ',' + rang(karten[0]), code = PAARE[zeile][i];
       if (code === 'Y' || (code === 'V' && das)) return { zug: 'P', tab: 'paar', zeile, spalte: sp, code };
+      if (code === 'R' && opt.R) return { zug: 'R', tab: 'paar', zeile, spalte: sp, code };
     }
-    if (!weich && opt.R && AUFGEBEN[t] && AUFGEBEN[t].includes(sp)) return { zug: 'R', tab: 'hart', zeile: String(t), spalte: sp, code: 'R' };
+    if (!weich && opt.R && !istPaar(karten) && AUFGEBEN[t] && AUFGEBEN[t].includes(sp)) return { zug: 'R', tab: 'hart', zeile: String(t), spalte: sp, code: 'R' };
     let tab, zeile;
     if (weich) { tab = 'weich'; zeile = t >= 20 ? 'A,9' : t === 12 ? null : 'A,' + (t - 11); }
     else { tab = 'hart'; zeile = t >= 17 ? '17' : t <= 8 ? '8' : String(t); }

@@ -35,7 +35,6 @@ nav [aria-current]{border-color:var(--gold);font-weight:600}
 .k i{position:absolute;right:8%;bottom:4%;font-style:normal;font-size:calc(var(--w)*.56);line-height:1}
 .k small{position:absolute;left:8%;top:34%;font-size:calc(var(--w)*.27);line-height:1}
 .k.rot{color:var(--rot)}
-.k.zu{background:repeating-linear-gradient(45deg,#8f1b28 0 4px,#ac2b39 4px 8px);border:3px solid #fffdf6}
 .k.neu{animation:geben .28s ease-out backwards}
 @keyframes geben{from{transform:translate(60px,-90px) rotate(12deg);opacity:0}}
 
