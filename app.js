@@ -5,19 +5,25 @@
   const vz = n => (n > 0 ? '+' : n < 0 ? '−' : '') + String(Math.abs(n)).replace('.', ',');
 
   // --- Speicher (eigener Schlüssel, die Adresse wird mit anderen Apps geteilt)
-  const KEY = 'blackjack.v1', LEER = { stat: {}, runden: 0, chips: 0, zuege: 0, richtig: 0, regeln: { das: true, aufgeben: true }, filter: 'alles' };
+  const KEY = 'blackjack.v1', LEER = { stat: {}, runden: 0, chips: 0, zuege: 0, richtig: 0, regeln: { das: true, aufgeben: true }, filter: 'alles', schlange: [], nr: 0 };
   let D; try { D = Object.assign({}, LEER, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { D = { ...LEER }; }
-  D.stat = { ...D.stat }; D.regeln = { ...LEER.regeln, ...D.regeln };
+  D.stat = { ...D.stat }; D.schlange = [...D.schlange]; D.regeln = { ...LEER.regeln, ...D.regeln };
   const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { } };
   function merken(feld, ok) { // stat: [richtig, falsch, richtig in Folge]
     D.zuege++; if (ok) D.richtig++;
-    if (feld) { const k = feld.join('|'), s = D.stat[k] || (D.stat[k] = [0, 0, 0]); ok ? (s[0]++, s[2]++) : (s[1]++, s[2] = 0); }
+    if (feld) { const k = feld.join('|'), s = D.stat[k] || (D.stat[k] = [0, 0, 0]); ok ? (s[0]++, s[2]++) : (s[1]++, s[2] = 0); einreihen(k, ok, s[2]); }
     sichern();
+  }
+  // Falsches kommt beim Üben nach 4 bis 6 Händen wieder, einmal richtig nochmals nach 10, danach ist es aus der Schlange
+  function einreihen(k, ok, folge) {
+    const drin = D.schlange.some(q => q[0] === k); D.schlange = D.schlange.filter(q => q[0] !== k);
+    if (!ok) D.schlange.push([k, D.nr + 4 + Math.floor(Math.random() * 3)]); else if (drin && folge < 2) D.schlange.push([k, D.nr + 10]);
   }
   const sitzt = k => D.stat[k] && D.stat[k][2] >= 2, schwach = k => D.stat[k] && D.stat[k][1] > 0 && D.stat[k][2] === 0;
   const FELDER = Object.entries(S.TABELLEN).flatMap(([t, z]) => Object.keys(z).flatMap(r => S.SPALTEN.map(c => [t, r, c])));
 
   // --- Anzeige
+  const WORT = { H: 'Karte', S: 'Stehen', D: 'Verdoppeln', Ds: 'Verdoppeln', Y: 'Teilen', N: 'Nicht teilen', SUR: 'Aufgeben' };
   let tab = 'spielen', loeschen = 0, fokusWunsch = false, neuLaden = false;
   const gesehen = new WeakSet();
   function kartenHTML(karten, w, breite, zu) {
@@ -41,11 +47,13 @@
     const t = $('tisch'); t.classList.remove('eng'); t.classList.toggle('eng', t.scrollHeight > t.clientHeight || (!$('filter').hidden && innerHeight < 800)); }
   const mass = (a, b, c) => innerHeight < 600 ? c : innerHeight < 700 ? b : a;
   const summeText = (k, geteilt) => { const { t, weich } = S.summe(k); return istBlackjack(k) && !geteilt ? 'Blackjack' : (weich && t < 21 ? 'weiche ' : '') + t; };
+  const handText = (k, geteilt) => { const { t, weich } = S.summe(k); return (!weich && t < 21 ? 'harte ' : '') + summeText(k, geteilt); };
   const AUS = { gewonnen: 'Gewonnen', verloren: 'Verloren', unentschieden: 'Unentschieden', ueberkauft: 'Überkauft', blackjack: 'Blackjack', aufgegeben: 'Aufgegeben' };
 
   // zug: im markierten Feld steht, was jetzt gilt, auch wenn die Tabelle mit zwei Karten anders wäre
   function zeileHTML(tab, zeile, spalte, regeln, zug) {
-    return '<div class="zeile">' + S.SPALTEN.map(c => { let x = zeichen(tab, zeile, c, regeln); if (c === spalte && tab !== 'paar' && (zug === 'H' || zug === 'S')) x = zug; return `<span class="c-${x === 'SUR' ? 'R' : x}${c === spalte ? ' da' : ''}"><small>${c}</small>${x}</span>`; }).join('') + '</div>';
+    const da = new Set(), z = '<div class="zeile">' + S.SPALTEN.map(c => { let x = zeichen(tab, zeile, c, regeln); if (c === spalte && tab !== 'paar' && (zug === 'H' || zug === 'S')) x = zug; da.add(x); return `<span class="c-${x === 'SUR' ? 'R' : x}${c === spalte ? ' da' : ''}"><small>${c}</small>${x}</span>`; }).join('') + '</div>';
+    return z + `<p class="zeichen">${[...da].map(x => `<b>${x}</b> ${WORT[x]}`).join(' &nbsp; ')}</p>`;
   }
   function zeichen(tab, zeile, c, regeln) {
     if (tab === 'hart' && regeln.aufgeben && S.AUFGEBEN[zeile] && S.AUFGEBEN[zeile].includes(c)) return 'SUR';
@@ -70,7 +78,8 @@
   // --- Spielen
   const spiel = new Spiel(D.regeln, window.testZufall);
   let tafel = '', letzte = '', knopf = null, offenBis = 1, laeuft = false, offenerFehler = null, tippGenutzt = false;
-  const START = '<strong>Was würdest du tun?</strong><p>Wähl einen Zug. Danach siehst du, ob er stimmt und warum.</p>';
+  const WEICH = '<p>Weich heisst: Ein Ass zählt 11. Sonst ist die Hand hart.</p>';
+  const START = '<strong>Was würdest du tun?</strong><p>Wähl einen Zug. Danach siehst du, ob er stimmt und warum.</p>' + WEICH;
 
   function malSpielen() {
     if (tab !== 'spielen') return; // beide Reiter teilen sich den Tisch
@@ -80,7 +89,7 @@
     $('dealerText').textContent = 'Dealer ' + (zu ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
     const w = n === 1 ? mass(84, 68, 52) : n === 2 ? mass(58, 58, 46) : mass(46, 33, 30);
     $('tisch').classList.toggle('viele', n > 2); $('haende').className = `n${n}${n > 1 ? ' mehr' : ''}`;
-    $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${summeText(h.karten, h.ausTeilung)}${h.verdoppelt ? ', verdoppelt' : ''}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
+    $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${handText(h.karten, h.ausTeilung)}${h.verdoppelt ? ', verdoppelt' : ''}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
     const opt = g.phase === 'spieler' ? g.optionen() : {};
     setze('tafel', tafel);
     if (knopf) $('knoepfe').innerHTML = knopf;
@@ -99,7 +108,7 @@
     if (neuLaden) return location.reload();
     spiel.regeln = { ...D.regeln }; spiel.start(); offenBis = 1; offenerFehler = null; knopf = null; tippGenutzt = false; letzte = '';
     if (spiel.phase === 'versicherung') tafel = `<strong>${istBlackjack(spiel.haende[0].karten) ? 'Blackjack. Sichere Auszahlung 1 zu 1 nehmen?' : 'Versicherung nehmen?'}</strong><p>Der Dealer zeigt ein Ass.</p>`;
-    else tafel = mitTipp(D.runden ? '<strong>Dein Zug</strong>' : START);
+    else tafel = mitTipp(D.runden > 4 ? '<strong>Dein Zug</strong>' : START);
     if (spiel.phase === 'ende') { tafel = ''; return abschluss(); }
     malSpielen();
   }
@@ -151,17 +160,19 @@
   }
   function gewicht(f) {
     const k = f.join('|'), s = D.stat[k], leicht = f[1] === '10,10' || f[1] === 'A,9' || f[1] === '17' || f[1] === '8';
-    if (uebung && uebung.f.join('|') === k) return 0;
-    return (!s ? 3 : s[2] === 0 ? 9 : s[2] === 1 ? 4 : s[2] === 2 ? 1.5 : .6) * (leicht ? .35 : 1);
+    if (uebung && uebung.f.join('|') === k || D.schlange.some(q => q[0] === k)) return 1e-6;
+    return (!s ? 3 : s[2] === 0 ? 9 : s[2] === 1 ? 4 : s[2] === 2 ? 1.5 : .6) * (leicht && s ? .35 : 1);
   }
   function neueUebung() {
     clearTimeout(uTimer);
     const pool = FELDER.filter(f => D.filter === 'alles' || f[0] === D.filter), g = pool.map(gewicht);
     let x = Math.random() * g.reduce((a, b) => a + b, 0), i = 0; while (i < pool.length - 1 && (x -= g[i]) >= 0) i++;
-    const f = pool[i], k = beispiel(f[0], f[1]);
-    uebung = { f, k, d: karte(f[2]), regeln: { ...D.regeln } }; uFertig = false;
+    // Höchstens jede zweite Hand ist eine Wiederholung, damit auch Neues drankommt
+    D.nr++; const wieder = uebung && uebung.wieder ? null : D.schlange.filter(q => q[1] <= D.nr && (!uebung || uebung.f.join('|') !== q[0]) && pool.some(p => p.join('|') === q[0])).sort((a, b) => a[1] - b[1])[0];
+    const f = wieder ? wieder[0].split('|') : pool[i], k = beispiel(f[0], f[1]);
+    uebung = { f, k, d: karte(f[2]), regeln: { ...D.regeln }, wieder: !!wieder }; uFertig = false;
     const da = pool.filter(q => sitzt(q.join('|'))).length;
-    uTafel = `<strong>Was ist richtig?</strong><p>${da} von ${pool.length} Feldern sitzen. Ein Feld sitzt, wenn du es zweimal in Folge richtig spielst.</p>`;
+    uTafel = `<strong>Was ist richtig?</strong><p>${da} von ${pool.length} Feldern sitzen. Ein Feld sitzt, wenn du es zweimal in Folge richtig spielst.</p>${D.nr <= 20 ? WEICH : ''}`;
     malUeben();
   }
   const uOpt = u => ({ H: true, S: true, D: true, P: S.istPaar(u.k), R: u.regeln.aufgeben });
@@ -169,7 +180,7 @@
     const u = uebung, breit = Math.min(innerWidth, 520) - 24;
     $('filter').innerHTML = Object.entries(FILTER).map(([k, t]) => `<button data-filter="${k}" aria-pressed="${D.filter === k}">${t}</button>`).join('');
     $('dealer').innerHTML = kartenHTML([u.d], mass(66, 56, 42), breit); $('dealerText').textContent = 'Dealer ' + S.rang(u.d).replace('A', 'Ass');
-    $('tisch').classList.remove('viele'); $('haende').className = 'n1'; $('haende').innerHTML = `<div class="hand">${kartenHTML(u.k, mass(84, 68, 52), breit)}<p>${summeText(u.k)}</p></div>`;
+    $('tisch').classList.remove('viele'); $('haende').className = 'n1'; $('haende').innerHTML = `<div class="hand">${kartenHTML(u.k, mass(84, 68, 52), breit)}<p>${handText(u.k)}</p></div>`;
     setze('tafel', uTafel); $('knoepfe').innerHTML = uFertig ? einKnopf('weiter', 'Nächste Hand') : zugKnoepfe(uOpt(u), false, u.regeln);
     einpassen();
   }
@@ -181,7 +192,6 @@
   }
 
   // --- Tabelle
-  const WORT = { H: 'Karte', S: 'Stehen', D: 'Verdoppeln', Ds: 'Verdoppeln, sonst stehen', Y: 'Teilen', N: 'Nicht teilen', SUR: 'Aufgeben' };
   const TAB = { hart: 'Hart', weich: 'Weich', paar: 'Paare' }; let tTab = 'hart', tFeld = null;
   function malTabelle() {
     loeschen = 0;

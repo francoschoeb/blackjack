@@ -34,7 +34,7 @@
   }
 
   function grund(e, karten, opt, regeln) {
-    const r = S.rang(karten[0]), voll = S.istPaar(karten) && !opt.P && 'A987632'.includes(r);
+    const r = S.rang(karten[0]), c = S.istPaar(karten) && !opt.P && S.PAARE[r + ',' + r][S.SPALTEN.indexOf(e.spalte)], voll = c === 'Y' || (c === 'V' && regeln.das);
     return (voll ? 'Mehr als vier Hände gehen nicht. ' : '') + begruendung(e, karten, opt, regeln);
   }
   function begruendung(e, karten, opt, regeln) {
