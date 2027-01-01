@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blackjack lernen</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Blackjack spielen und dabei die Basisstrategie lernen">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Blackjack">
+<meta name="theme-color" content="#0c4631">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="stil.css"></head>
+<body>
+<div class="app">
+  <nav aria-label="Bereiche"><button data-tab="spielen">Spielen</button><button data-tab="ueben">Üben</button><button data-tab="tabelle">Tabelle</button></nav>
+
+  <main id="tisch" class="seite">
+    <div class="filter" id="filter" role="group" aria-label="Was üben"></div>
+    <div class="filz">
+      <svg class="bogen" viewBox="0 0 400 120" aria-hidden="true"><defs><path id="b1" d="M-10 22 Q200 128 410 22"/></defs>
+        <path d="M-10 2 Q200 108 410 2M-10 34 Q200 140 410 34"/><text><textPath href="#b1" startOffset="50%" text-anchor="middle">Blackjack zahlt 3 zu 2</textPath></text></svg>
+      <div class="dealer"><div id="dealer"></div><p id="dealerText"></p></div>
+      <div id="haende"></div>
+    </div>
+    <div class="unten"><section class="tafel" id="tafel" aria-live="polite"></section>
+    <div class="knoepfe" id="knoepfe"></div></div>
+  </main>
+
+  <main id="tabelle" class="seite" hidden>
+    <div class="filter" id="tabFilter" role="group" aria-label="Welche Tabelle"></div>
+    <div id="raster"></div>
+    <section class="tafel" id="feldInfo" aria-live="polite"></section>
+    <details><summary>Zeichen</summary><dl class="legende">
+      <dt class="c-H">H</dt><dd>Karte nehmen (Hit)</dd><dt class="c-S">S</dt><dd>Stehen (Stand)</dd><dt class="c-D">D</dt><dd>Verdoppeln (Double), sonst Karte</dd><dt class="c-Ds">Ds</dt><dd>Verdoppeln, sonst stehen</dd>
+      <dt class="c-Y">Y</dt><dd>Paar teilen (Split)</dd><dt class="c-N">N</dt><dd>Paar nicht teilen</dd><dt class="c-R">SUR</dt><dd>Aufgeben (Surrender), nur mit den ersten zwei Karten</dd><dt class="c-H schwach">H</dt><dd>Roter Punkt: zuletzt falsch gespielt</dd></dl></details>
+    <details><summary>So geht Blackjack</summary><div class="text">
+      <p>Ziel: näher an 21 als der Dealer, aber nie darüber. Bilder zählen 10, das Ass 11 oder 1.</p>
+      <p>Eine Hand ist weich, wenn das Ass als 11 zählt. Sonst ist sie hart.</p>
+      <p>Ass und Zehnerkarte mit den ersten zwei Karten sind ein Blackjack.</p>
+      <p>Verdoppeln: doppelter Einsatz und genau eine Karte. Teilen: aus einem Paar werden zwei Hände, mit gleichem Einsatz. Aufgeben: die Hälfte des Einsatzes ist weg, die Runde ist vorbei.</p>
+      <p>Versicherung nimmst du nie, auch nicht mit Blackjack.</p></div></details>
+    <details><summary>Tischregeln</summary><div class="text">
+      <p>6 Decks, Dealer zieht bei weicher 17 und prüft bei 10 oder Ass zuerst auf Blackjack. Geteilte Asse erhalten je eine Karte.</p>
+      <label class="schalter"><span>Verdoppeln nach Teilen erlaubt</span><input type="checkbox" role="switch" id="rDas"></label>
+      <label class="schalter"><span>Aufgeben erlaubt</span><input type="checkbox" role="switch" id="rAuf"></label>
+      <p>Änderungen gelten ab der nächsten Hand.</p>
+      <p>Die Tabelle passt zu diesen Regeln. In vielen europäischen Casinos nimmt der Dealer seine zweite Karte erst am Schluss. Dort gilt anders: 11 gegen 10 oder Ass nur Karte, Achter gegen 10 oder Ass nicht teilen, Asse gegen Ass nicht teilen.</p>
+      <p>Auch perfekt gespielt behält das Casino auf Dauer einen Vorteil von rund 0,6 %.</p></div></details>
+    <details id="standBox"><summary>Dein Stand</summary><div class="text" id="stand"></div></details>
+  </main>
+</div>
+<script src="strategie.js"></script><script src="spiel.js"></script><script src="erklaerung.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,0 +1,13 @@
+# Blackjack lernen
+
+Web-App fürs Handy: Blackjack spielen und dabei die Basisstrategie lernen. Jeder Zug wird geprüft und begründet.
+
+**App:** https://francoschoeb.github.io/blackjack/ (Safari: Teilen, «Zum Home-Bildschirm»)
+
+- **Spielen:** ganze Runden, Rückmeldung nach jedem Zug.
+- **Üben:** einzelne Hände, Falsches kommt häufiger.
+- **Tabelle:** Strategie mit Grund je Feld, Tischregeln.
+
+Regeln: 6 Decks, Dealer zieht bei weicher 17, Verdoppeln nach Teilen, Aufgeben, Blackjack 3:2. Kein Echtgeld. Der Lernstand bleibt auf dem Gerät.
+
+`strategie.js` Tabellen und Entscheid, `spiel.js` Ablauf, `erklaerung.js` Texte, `app.js` Oberfläche. Tests: `node tests/test.js`, `node tests/simulation.js`. Nach Änderungen die Nummer in `sw.js` erhöhen.

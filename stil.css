@@ -1,0 +1,90 @@
+:root{color-scheme:dark;--filz:#14633f;--tief:#0a3d29;--nacht:#062a1b;--creme:#f6efd5;--gold:#ecca5c;--rot:#c3202f;--dunkel:#15261a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%;background:var(--tief)}
+body{margin:0;color:var(--creme);font:400 16px/1.4 "Avenir Next",Avenir,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+p,dl,dd{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:3px solid var(--creme);outline-offset:2px}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(90% 55% at 50% 32%,#1f7d56,var(--filz) 45%,var(--tief));padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+nav{display:flex;flex:none;width:100%;max-width:520px;margin:auto;margin-block:0;padding:4px 12px 0}
+nav button{flex:1;height:46px;border-bottom:2px solid #f6efd533}
+nav [aria-current]{border-color:var(--gold);font-weight:600}
+.seite{flex:1;width:100%;max-width:520px;margin:0 auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));overflow:hidden auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}
+.seite>*{flex:none}
+.filter{display:flex;gap:6px}
+.filter button{flex:1;height:44px;border-radius:8px;background:#062a1b80;font-size:15px}
+.filter [aria-pressed=true]{background:var(--creme);color:var(--dunkel);font-weight:600}
+
+/* Tisch */
+.filz{flex:1 0 auto!important;position:relative;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;gap:8px}
+.bogen{width:calc(100% + 24px);order:1;margin:-26px -12px -6px;overflow:visible;flex:none}
+.bogen path{fill:none;stroke:var(--gold);stroke-width:1.4;opacity:.65}
+.bogen text{font:600 15px Copperplate,"Copperplate Gothic Light","Avenir Next",serif;letter-spacing:.06em;fill:var(--gold)}
+.dealer{text-align:center}
+#haende{order:2;display:grid;gap:8px 12px;width:100%;justify-items:center}
+#haende.n2,#haende.n3,#haende.n4{grid-template-columns:1fr 1fr}
+.hand{text-align:center;padding:5px 8px 3px;border-radius:12px;border:2px solid transparent}
+.mehr .hand{width:100%}
+.mehr .hand.aktiv{border-color:var(--gold);background:#062a1b59}
+.hand p,.dealer p{font-size:15px;margin-top:5px;min-height:21px}
+.hand p b{font-weight:600}
+.reihe{display:flex;justify-content:center}
+.k{width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.11);background:#fffdf6;color:#141414;position:relative;flex:none;box-shadow:0 1px 3px #0007;font-family:"Times New Roman",Times,serif}
+.k b{position:absolute;left:8%;top:5%;font-size:calc(var(--w)*.38);line-height:1;font-weight:700;letter-spacing:-.06em}
+.k i{position:absolute;right:8%;bottom:4%;font-style:normal;font-size:calc(var(--w)*.56);line-height:1}
+.k small{position:absolute;left:8%;top:34%;font-size:calc(var(--w)*.27);line-height:1}
+.k.rot{color:var(--rot)}
+.k.zu{background:repeating-linear-gradient(45deg,#8f1b28 0 4px,#ac2b39 4px 8px);border:3px solid #fffdf6}
+.k.neu{animation:geben .28s ease-out backwards}
+@keyframes geben{from{transform:translate(60px,-90px) rotate(12deg);opacity:0}}
+
+/* Erklärung */
+.tafel{background:var(--nacht);border-radius:12px;padding:12px 14px;font-size:15px}
+.tafel strong{display:block;font-size:18px;font-weight:600;line-height:1.25;margin-bottom:3px}
+.tafel .gut{color:#8be0ae}.tafel .schlecht{color:#ffab9d}
+.tafel p+p{margin-top:4px}
+.tipp{height:44px;padding:0 18px;border-radius:8px;background:#f6efd51f;font-weight:600;margin-top:8px}
+.zeile{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-top:9px}
+.zeile span{text-align:center;border-radius:4px;padding:2px 0 3px;font-size:13px;font-weight:600}
+.zeile small{display:block;font-size:11px;font-weight:400}
+.zeile .da{outline:2px solid #fff;outline-offset:1px}
+
+.titel{display:flex;justify-content:space-between;align-items:center;gap:10px}.titel .tipp{margin:0;flex:none}
+/* Knöpfe: Erklärung und Knöpfe teilen sich eine feste Höhe, damit der Tisch nicht springt */
+.unten{display:flex;flex-direction:column;gap:10px;min-height:292px}.unten .tafel{flex:1}
+.knoepfe{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.knoepfe button{border-radius:10px;background:var(--gold);color:var(--dunkel);font-weight:600;font-size:17px;grid-column:span 2;height:54px}
+.knoepfe .halb{grid-column:span 3}
+.knoepfe .ganz{grid-column:1/-1}
+.knoepfe .leise{background:var(--creme)}
+.knoepfe button:active{transform:scale(.97)}
+.knoepfe button:disabled{background:#f6efd51a;color:#f6efd5a6;font-weight:400}
+
+/* Farben der Züge */
+.c-H,.c-N{background:#f6efd51f;color:var(--creme)}.c-S{background:#ecca5c;color:#15261a}.c-D,.c-Y{background:#7bd8a3;color:#15261a}.c-Ds{background:#86cfe2;color:#15261a}.c-R{background:#f59c8d;color:#15261a}
+
+/* Tabelle */
+.raster{display:grid;grid-template-columns:1.35fr repeat(10,1fr);gap:2px}
+.raster>*{display:grid;place-items:center;height:36px;border-radius:4px;font-size:14px;font-weight:600;position:relative}
+.raster .kopf{height:26px;font-weight:400;font-size:14px}
+.raster .da{outline:2px solid #fff;outline-offset:-1px;z-index:1}
+.schwach{position:relative}
+.schwach::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#e0303f;border:1px solid #fff}
+.achse{text-align:center;font-size:14px;margin-bottom:2px}
+details{border-top:1px solid #f6efd533}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;font-weight:400}
+details[open] summary::after{content:"–"}
+.text{padding-bottom:14px;font-size:15px}.text p+p,.text label+p{margin-top:8px}
+.legende{display:grid;grid-template-columns:44px 1fr;gap:6px 12px;align-items:center;padding-bottom:14px;font-size:15px}
+.legende dt{border-radius:4px;text-align:center;font-weight:600;padding:4px 0}
+.schalter{display:flex;justify-content:space-between;align-items:center;min-height:48px;gap:12px}
+.schalter input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:99px;background:#062a1b;border:1px solid #f6efd580;position:relative;margin:0;flex:none}
+.schalter input::before{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--creme);transition:transform .15s}
+.schalter input:checked{background:var(--gold)}.schalter input:checked::before{transform:translateX(20px);background:var(--dunkel)}
+@media(max-height:700px){.bogen{margin-top:-34px;margin-bottom:-14px}.tafel{padding:9px 12px}.unten{min-height:262px;gap:7px}.knoepfe button{height:48px}.seite{gap:7px;padding-top:6px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.viele .bogen,.eng .bogen{display:none}
+.raster .c-R{font-size:12px}

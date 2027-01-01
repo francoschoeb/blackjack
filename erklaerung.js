@@ -1,0 +1,74 @@
+// Merksatz je Tabellenzeile und Begründung je Entscheid, in einfachen Worten.
+(function (g) {
+  const S = g.Strategie || require('./strategie.js');
+  // Dealer überkauft sich, in % (gerechnet: zieht bei weicher 17, nach Blackjack-Prüfung)
+  const BUST = { 2: 36, 3: 38, 4: 40, 5: 42, 6: 44, 7: 26, 8: 24, 9: 23, 10: 23, A: 20 };
+  const NAME = { H: 'Karte', S: 'Stehen', D: 'Verdoppeln', P: 'Teilen', R: 'Aufgeben' };
+  const dn = s => s === 'A' ? 'einem Ass' : 'einer ' + s;      // mit …
+  const gg = s => s === 'A' ? 'ein Ass' : 'eine ' + s;         // gegen …
+
+  function merksatz(tab, zeile, regeln) {
+    const das = regeln.das, auf = regeln.aufgeben;
+    if (tab === 'paar') return {
+      'A,A': 'Asse: immer teilen.', '10,10': 'Zehner: nie teilen, immer stehen.',
+      '9,9': 'Neuner: teilen gegen 2 bis 6, 8 und 9. Stehen gegen 7, 10 und Ass.', '8,8': 'Achter: immer teilen.',
+      '7,7': 'Siebner: teilen gegen 2 bis 7, sonst Karte.', '6,6': `Sechser: teilen gegen ${das ? 2 : 3} bis 6, sonst Karte.`,
+      '5,5': 'Fünfer: nie teilen. Spiel sie wie harte 10.', '4,4': das ? 'Vierer: teilen nur gegen 5 und 6, sonst Karte.' : 'Vierer: nie teilen, immer Karte.',
+      '3,3': `Dreier: teilen gegen ${das ? 2 : 4} bis 7, sonst Karte.`, '2,2': `Zweier: teilen gegen ${das ? 2 : 4} bis 7, sonst Karte.`,
+    }[zeile];
+    if (tab === 'weich') return {
+      'A,9': 'Weiche 20: immer stehen.', 'A,8': 'Weiche 19: stehen, nur gegen 6 verdoppeln.',
+      'A,7': 'Weiche 18: verdoppeln gegen 2 bis 6, stehen gegen 7 und 8, sonst Karte.', 'A,6': 'Weiche 17: verdoppeln gegen 3 bis 6, sonst Karte.',
+      'A,5': 'Weiche 16: verdoppeln gegen 4 bis 6, sonst Karte.', 'A,4': 'Weiche 15: verdoppeln gegen 4 bis 6, sonst Karte.',
+      'A,3': 'Weiche 14: verdoppeln gegen 5 und 6, sonst Karte.', 'A,2': 'Weiche 13: verdoppeln gegen 5 und 6, sonst Karte.',
+    }[zeile] || 'Weiche 12: Karte, wenn Teilen nicht geht.';
+    return {
+      '17': 'Harte 17 und mehr: immer stehen.',
+      '16': 'Harte 16: stehen gegen 2 bis 6, ' + (auf ? 'aufgeben gegen 9, 10 und Ass, ' : '') + 'sonst Karte.',
+      '15': 'Harte 15: stehen gegen 2 bis 6, ' + (auf ? 'aufgeben gegen 10, ' : '') + 'sonst Karte.',
+      '14': 'Harte 14: stehen gegen 2 bis 6, sonst Karte.', '13': 'Harte 13: stehen gegen 2 bis 6, sonst Karte.',
+      '12': 'Harte 12: stehen gegen 4 bis 6, sonst Karte.', '11': 'Harte 11: immer verdoppeln.',
+      '10': 'Harte 10: verdoppeln gegen 2 bis 9, sonst Karte.', '9': 'Harte 9: verdoppeln gegen 3 bis 6, sonst Karte.',
+      '8': 'Harte 8 und weniger: immer Karte.',
+    }[zeile];
+  }
+
+  function grund(e, karten, opt, regeln) {
+    const das = regeln.das;
+    const { t, weich } = S.summe(karten), d = e.spalte, schwach = +d <= 6, b = BUST[d], paar = S.istPaar(karten) ? S.rang(karten[0]) : null;
+    const ueber = Math.round(Math.max(0, 13 - (21 - t)) / 13 * 100); // harte Hand: Anteil Karten, die überkaufen
+    if (e.zug === 'P') {
+      if (paar === 'A') return 'Zusammen zählen zwei Asse nur 12. Einzeln beginnt jede Hand mit 11, dem besten Start.';
+      if (paar === '8') return schwach || d === '7' || d === '8' ? '16 ist die schlechteste Summe. Mit einer 8 beginnt jede Hand besser.' : '16 ist die schlechteste Summe. Zwei Hände ab 8 verlieren auf Dauer weniger als eine 16.';
+      if (paar === '9') return schwach ? `18 ist gut, aber der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Zwei Hände ab 9 bringen mehr.` : `18 reicht gegen ${gg(d)} oft nicht. Zwei Hände ab 9 schneiden besser ab.`;
+      if (schwach) return `Der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Mit zwei Händen nutzt du das besser als mit ${t}.`;
+      return `Mit ${dn(d)} landet der Dealer oft bei 17. Zwei einzelne ${paar}er-Hände schneiden besser ab als ${t}.`.replace('7er', 'Siebner').replace('3er', 'Dreier').replace('2er', 'Zweier');
+    }
+    if (e.zug === 'R') return `Mit ${t} gegen ${gg(d)} verlierst du auf Dauer mehr als die Hälfte des Einsatzes. Aufgeben kostet genau die Hälfte.`;
+    if (paar && opt.P && e.zug !== 'D') {
+      if (paar === '10') return '20 verliert selten. Teilen macht aus einer sehr guten Hand zwei mittlere.';
+      if (paar === '9') return d === '7' ? 'Der Dealer landet mit einer 7 am häufigsten bei 17, deine 18 schlägt das.' : `Gegen ${gg(d)} verlieren zwei Hände ab 9 mehr als eine 18.`;
+      if (S.PAARE[paar + ',' + paar] && S.PAARE[paar + ',' + paar][S.SPALTEN.indexOf(d)] === 'V' && !das) return 'Ohne Verdoppeln nach dem Teilen lohnt sich das Teilen hier nicht.';
+      if (paar === '4') return 'Eine Hand ab 8 ist ein besserer Start als zwei Hände ab 4.';
+      if (paar !== '5') return `Der Dealer ist mit ${dn(d)} stark. Zwei schwache Hände verlieren zusammen mehr als eine.`;
+    }
+    if (e.zug === 'D') {
+      if (weich) return `Keine Karte kann dich überkaufen, und der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Darum jetzt mehr einsetzen.`;
+      const zehn = `Fast jede dritte Karte zählt 10 und bringt dich auf ${t + 10}.`;
+      return schwach ? `${zehn} Der Dealer ist mit ${dn(d)} schwach.` : `${zehn} Das ist auch gegen ${gg(d)} ein Vorteil.`;
+    }
+    const nichtD = (e.code === 'D' || e.code === 'Ds') ? (karten.length > 2 ? 'Verdoppeln geht nur mit zwei Karten. ' : 'Verdoppeln ist hier nicht erlaubt. ') : '';
+    const nichtR = !weich && regeln.aufgeben && !opt.R && (S.AUFGEBEN[t] || []).includes(d) ? 'Aufgeben geht nur mit den ersten zwei Karten. ' : '';
+    if (e.zug === 'S') {
+      if (weich) return t >= 19 ? nichtD + `${t} ist stark. Eine weitere Karte macht die Hand meistens schlechter.` : nichtD + (schwach ? `18 ist gut genug, und der Dealer ist mit ${dn(d)} schwach.` : `18 hält gegen ${gg(d)} gut mit. Eine weitere Karte macht die Hand eher schlechter.`);
+      if (t >= 17) return `Die nächste Karte würde dich in rund ${ueber} % der Fälle überkaufen.`;
+      return `Der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Lass ihn das Risiko tragen.`;
+    }
+    if (weich) return nichtD + (t === 18 ? `18 ist gegen ${gg(d)} zu wenig, und keine Karte kann dich überkaufen.` : `Keine Karte kann dich überkaufen, weil das Ass auch als 1 zählt. ${t} allein ist zu wenig.`);
+    if (t <= 11) return nichtD + `Keine Karte kann dich überkaufen.` + (!nichtD && (t === 9 || t === 10) ? (schwach ? ` Zum Verdoppeln ist der Dealer mit ${dn(d)} nicht schwach genug.` : ` Zum Verdoppeln ist der Dealer mit ${dn(d)} zu stark.`) : '');
+    if (schwach) return `Nur Zehnerkarten überkaufen dich, rund ${ueber} %. Der Dealer ist mit ${dn(d)} noch nicht schwach genug zum Stehen.`;
+    return nichtR + `Der Dealer überkauft sich mit ${dn(d)} nur in rund ${b} %. Wer mit ${t} steht, gewinnt nur dann.`;
+  }
+  g.Erklaerung = { merksatz, grund, NAME, BUST, gg };
+  if (typeof module !== 'undefined') module.exports = g.Erklaerung;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
