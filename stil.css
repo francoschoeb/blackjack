@@ -89,5 +89,8 @@ details[open] summary::after{content:"–"}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .viele .bogen,.eng .bogen{display:none}
 .raster .c-R{font-size:12px}
+.dealer .bust{white-space:nowrap}@media(max-width:429px){.dealer p:has(.bust),.tafel .bust{font-size:14px}}@media(max-width:359px){.dealer p:has(.bust){font-size:12px}.tafel .bust{font-size:13px}}
+.tafel .bust{margin-top:7px}.bust b{font-weight:600;color:var(--gold)}
+.bustliste{margin:10px 0}.bustliste div:not(.bustzeilen){display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0;border-bottom:1px solid #f6efd522}.bustliste b{font-weight:600}
 .unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tafel .zeichen{font-size:13px;line-height:1.2;margin-top:5px}.zeichen b{font-weight:600}

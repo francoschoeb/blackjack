@@ -6,6 +6,7 @@ Web-App fürs Handy: Blackjack spielen und dabei die Basisstrategie lernen. Jede
 
 - **Spielen:** ganze Runden, Rückmeldung nach jedem Zug.
 - **Üben:** einzelne Hände, Falsches kommt häufiger.
+- Nach jeder Hand: wie oft sich der Dealer überkauft und ob sich der Bust Bonus lohnt.
 - **Tabelle:** Strategie mit Grund je Feld, Tischregeln.
 
 Regeln: 6 Decks, Dealer zieht bei weicher 17, Verdoppeln nach Teilen, Aufgeben, Blackjack 3:2. Kein Echtgeld. Der Lernstand bleibt auf dem Gerät.

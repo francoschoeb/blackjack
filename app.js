@@ -89,7 +89,7 @@
     $('dealerText').textContent = 'Dealer ' + (zu ? S.rang(g.dealer[0]).replace('A', 'Ass') : summeText(dk));
     const w = n === 1 ? mass(84, 68, 52) : n === 2 ? mass(58, 58, 46) : mass(46, 33, 30);
     $('tisch').classList.toggle('viele', n > 2); $('haende').className = `n${n}${n > 1 ? ' mehr' : ''}`;
-    $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${handText(h.karten, h.ausTeilung)}${h.verdoppelt ? ', verdoppelt' : ''}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
+    $('haende').innerHTML = g.haende.map((h, i) => `<div class="hand${!ende && i === g.aktiv ? ' aktiv' : ''}">${kartenHTML(h.karten, w, n > 1 ? (breit - 12) / 2 - 20 : breit - 20)}<p>${zeigen && n > 1 ? S.summe(h.karten).t : handText(h.karten, h.ausTeilung) + (h.verdoppelt ? ', verdoppelt' : '')}${zeigen ? ` <b>${AUS[h.ausgang]} ${vz(h.gewinn)}</b>` : ''}</p></div>`).join('');
     const opt = g.phase === 'spieler' ? g.optionen() : {};
     setze('tafel', tafel);
     if (knopf) $('knoepfe').innerHTML = knopf;
@@ -120,7 +120,7 @@
     await warte(250); laeuft = false;
     const kopf = e.total > 0 ? `Gewonnen ${vz(e.total)}` : e.total < 0 ? `Verloren ${vz(e.total)}` : 'Unentschieden';
     const zusatz = e.dealerBJ ? '<p>Der Dealer hat Blackjack.</p>' : '';
-    tafel = `<strong>${kopf}</strong>${zusatz}${letzte}`;
+    tafel = `<strong>${kopf}</strong>${zusatz}${letzte}${E.bust(S.rang(spiel.dealer[0]))}`;
     malSpielen();
   }
   function ausfuehren(z) {
@@ -179,7 +179,7 @@
   function malUeben() {
     const u = uebung, breit = Math.min(innerWidth, 520) - 24;
     $('filter').innerHTML = Object.entries(FILTER).map(([k, t]) => `<button data-filter="${k}" aria-pressed="${D.filter === k}">${t}</button>`).join('');
-    $('dealer').innerHTML = kartenHTML([u.d], mass(66, 56, 42), breit); $('dealerText').textContent = 'Dealer ' + S.rang(u.d).replace('A', 'Ass');
+    $('dealer').innerHTML = kartenHTML([u.d], mass(66, 56, 42), breit); $('dealerText').innerHTML = `Dealer ${S.rang(u.d).replace('A', 'Ass')}` + (uFertig ? E.bustKurz(u.f[2]) : '');
     $('tisch').classList.remove('viele'); $('haende').className = 'n1'; $('haende').innerHTML = `<div class="hand">${kartenHTML(u.k, mass(84, 68, 52), breit)}<p>${handText(u.k)}</p></div>`;
     setze('tafel', uTafel); $('knoepfe').innerHTML = uFertig ? einKnopf('weiter', 'Nächste Hand') : zugKnoepfe(uOpt(u), false, u.regeln);
     einpassen();
@@ -204,6 +204,7 @@
       const opt = { D: true, P: t === 'paar', R: D.regeln.aufgeben }, e = S.richtig(karten, { r: c }, opt, D.regeln.das);
       $('feldInfo').innerHTML = `<strong>${E.NAME[e.zug]}</strong>${lehre(e, karten, opt, D.regeln)}`;
     } else $('feldInfo').innerHTML = '<p>Tipp auf ein Feld, um den Grund zu sehen.</p>';
+    $('bust').innerHTML = S.SPALTEN.map(c => `<div><span>${c}</span><b>${E.BUST[c]} %</b><span>${E.BUST[c] * 3 > 100 ? 'ja' : 'nein'}</span></div>`).join('');
     $('rDas').checked = D.regeln.das; $('rAuf').checked = D.regeln.aufgeben;
     const da = FELDER.filter(f => sitzt(f.join('|'))).length;
     $('stand').innerHTML = `<p>${da} von ${FELDER.length} Feldern sitzen.</p><p>${D.zuege ? `${Math.round(D.richtig / D.zuege * 100)} % von ${D.zuege} Zügen richtig.` : 'Noch keine Züge.'}</p><p>${D.runden} Runden gespielt, ${vz(D.chips) || 0} Chips bei 10 Einsatz.</p><button class="tipp" data-akt="loeschen">Stand löschen</button>`;
