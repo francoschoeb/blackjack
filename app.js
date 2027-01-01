@@ -18,6 +18,7 @@
   const FELDER = Object.entries(S.TABELLEN).flatMap(([t, z]) => Object.keys(z).flatMap(r => S.SPALTEN.map(c => [t, r, c])));
 
   // --- Anzeige
+  let tab = 'spielen', loeschen = false;
   const gesehen = new WeakSet();
   function kartenHTML(karten, w, breite, zu) {
     const n = karten.length, schritt = n > 1 ? Math.min(w + 6, (breite - w) / (n - 1)) : 0;
@@ -29,13 +30,18 @@
     }).join('') + '</div>';
   }
   // Reicht die Höhe nicht, weicht zuerst der Bogen
-  function einpassen() { const t = $('tisch'); t.classList.remove('eng'); t.classList.toggle('eng', t.scrollHeight > t.clientHeight || (!$('filter').hidden && innerHeight < 800)); }
+  const SPERRE = window.testSperre ?? 350; let sperreBis = 0, signatur = '';
+  function sperren() { sperreBis = Date.now() + SPERRE; } // gegen Doppeltippen, wenn neue Knöpfe unter dem Finger erscheinen
+  function einpassen() {
+    const s = [...$('knoepfe').children].map(b => b.textContent + b.disabled).join(); if (s !== signatur) { signatur = s; sperren(); }
+    const t = $('tisch'); t.classList.remove('eng'); t.classList.toggle('eng', t.scrollHeight > t.clientHeight || (!$('filter').hidden && innerHeight < 800)); }
   const klein = () => innerHeight < 700;
   const summeText = (k, geteilt) => { const { t, weich } = S.summe(k); return istBlackjack(k) && !geteilt ? 'Blackjack' : (weich && t < 21 ? 'weiche ' : '') + t; };
   const AUS = { gewonnen: 'Gewonnen', verloren: 'Verloren', unentschieden: 'Unentschieden', ueberkauft: 'Überkauft', blackjack: 'Blackjack', aufgegeben: 'Aufgegeben' };
 
-  function zeileHTML(tab, zeile, spalte, regeln) {
-    return '<div class="zeile">' + S.SPALTEN.map(c => { const x = zeichen(tab, zeile, c, regeln); return `<span class="c-${x === 'SUR' ? 'R' : x}${c === spalte ? ' da' : ''}"><small>${c}</small>${x}</span>`; }).join('') + '</div>';
+  // zug: im markierten Feld steht, was jetzt gilt, auch wenn die Tabelle mit zwei Karten anders wäre
+  function zeileHTML(tab, zeile, spalte, regeln, zug) {
+    return '<div class="zeile">' + S.SPALTEN.map(c => { let x = zeichen(tab, zeile, c, regeln); if (c === spalte && tab !== 'paar' && (zug === 'H' || zug === 'S')) x = zug; return `<span class="c-${x === 'SUR' ? 'R' : x}${c === spalte ? ' da' : ''}"><small>${c}</small>${x}</span>`; }).join('') + '</div>';
   }
   function zeichen(tab, zeile, c, regeln) {
     if (tab === 'hart' && regeln.aufgeben && S.AUFGEBEN[zeile] && S.AUFGEBEN[zeile].includes(c)) return 'SUR';
@@ -49,7 +55,7 @@
   }
   function lehre(e, karten, opt, regeln, mitZeile) {
     const [t, z] = lehrzeile(e, karten, opt);
-    return `<p>${E.merksatz(t, z, regeln)}</p><p>${E.grund(e, karten, opt, regeln)}</p>` + (mitZeile && z ? zeileHTML(t, z, e.spalte, regeln) : '');
+    return `<p>${E.merksatz(t, z, regeln)}</p><p>${E.grund(e, karten, opt, regeln)}</p>` + (mitZeile && z ? zeileHTML(t, z, e.spalte, regeln, e.zug) : '');
   }
   const ZUEGE = ['H', 'S', 'D', 'P', 'R'];
   function zugKnoepfe(opt, gesperrt, regeln) {
@@ -63,6 +69,7 @@
   const START = '<strong>Was würdest du tun?</strong><p>Wähl einen Zug. Danach siehst du, ob er stimmt und warum.</p>';
 
   function malSpielen() {
+    if (tab !== 'spielen') return; // beide Reiter teilen sich den Tisch
     const g = spiel, ende = g.phase === 'ende', zeigen = ende && !laeuft, n = g.haende.length, breit = Math.min(innerWidth, 520) - 24;
     const dk = ende ? g.dealer.slice(0, Math.max(2, offenBis)) : g.dealer, zu = offenBis < 2;
     $('dealer').innerHTML = kartenHTML(dk, klein() ? 56 : 66, breit, zu);
@@ -92,11 +99,11 @@
     malSpielen();
   }
   async function abschluss() { // Dealerkarten einzeln aufdecken, dann Ergebnis
+    const e = spiel.ergebnis; D.runden++; D.chips += e.total; sichern();
     laeuft = true; knopf = null; malSpielen(); await warte(450);
     const ziehen = spiel.dealer.length;
     for (offenBis = 2; ; offenBis++) { malSpielen(); if (offenBis >= ziehen) break; await warte(550); }
     await warte(250); laeuft = false;
-    const e = spiel.ergebnis; D.runden++; D.chips += e.total; sichern();
     const kopf = e.total > 0 ? `Gewonnen ${vz(e.total)}` : e.total < 0 ? `Verloren ${vz(e.total)}` : 'Unentschieden';
     const zusatz = e.dealerBJ ? '<p>Der Dealer hat Blackjack.</p>' : '';
     tafel = `<strong>${kopf}</strong>${zusatz}${letzte}`;
@@ -113,7 +120,7 @@
     if (!tippGenutzt) merken(k.length === 2 && !spiel.h.ausTeilung ? S.feld(k, spiel.dealer[0]) : null, ok);
     if (ok) { rueckmeldung(true, `Richtig: ${E.NAME[z]}`, lehre(e, k, opt, spiel.regeln)); return ausfuehren(z); }
     offenerFehler = e.zug;
-    rueckmeldung(false, `Falsch. Richtig: ${E.NAME[e.zug]}`, lehre(e, k, opt, spiel.regeln), zeileHTML(...lehrzeile(e, k, opt), e.spalte, spiel.regeln));
+    rueckmeldung(false, `Falsch. Richtig: ${E.NAME[e.zug]}`, lehre(e, k, opt, spiel.regeln), zeileHTML(...lehrzeile(e, k, opt), e.spalte, spiel.regeln, e.zug));
     knopf = einKnopf('korrigieren', `Weiter mit ${E.NAME[e.zug]}`); malSpielen();
   }
   const VERS = '<p>Nur rund 31 % der Karten zählen 10. Lohnen würde es sich erst ab einem Drittel.</p>';
@@ -171,6 +178,7 @@
   // --- Tabelle
   const TAB = { hart: 'Hart', weich: 'Weich', paar: 'Paare' }; let tTab = 'hart', tFeld = null;
   function malTabelle() {
+    loeschen = false;
     $('tabFilter').innerHTML = Object.entries(TAB).map(([k, t]) => `<button data-ttab="${k}" aria-pressed="${tTab === k}">${t}</button>`).join('');
     const zeilen = Object.keys(S.TABELLEN[tTab]).sort((a, b) => ordnung(b) - ordnung(a));
     $('raster').innerHTML = '<p class="achse">Offene Karte des Dealers</p><div class="raster"><span class="kopf"></span>' + S.SPALTEN.map(c => `<span class="kopf">${c}</span>`).join('') +
@@ -187,7 +195,6 @@
   const ordnung = z => { const r = z.split(',').pop(); return r === 'A' ? 99 : +r; };
 
   // --- Steuerung
-  let tab = 'spielen', loeschen = false;
   function zeig(t) {
     tab = t; document.querySelectorAll('nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     $('tisch').hidden = t === 'tabelle'; $('tabelle').hidden = t !== 'tabelle'; $('filter').hidden = t !== 'ueben';
@@ -195,6 +202,7 @@
   }
   document.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    if (b.parentNode === $('knoepfe')) { if (Date.now() < sperreBis) return; sperren(); }
     if (d.akt !== 'loeschen') loeschen = false;
     if (d.tab) zeig(d.tab);
     else if (d.zug) tab === 'ueben' ? uebZug(d.zug) : spielZug(d.zug);
@@ -209,8 +217,12 @@
     else if (d.akt === 'tipp' && !laeuft && spiel.phase === 'spieler') { tippGenutzt = true; const e = spiel.richtig(), o = spiel.optionen(), k = spiel.h.karten; tafel = `<strong>Tipp: ${E.NAME[e.zug]}</strong>${lehre(e, k, o, spiel.regeln, true)}`; malSpielen(); }
     else if (d.akt === 'loeschen') { if (!loeschen) { loeschen = true; b.textContent = 'Wirklich löschen'; } else { D = { ...LEER, stat: {}, regeln: D.regeln, filter: D.filter }; loeschen = false; sichern(); malTabelle(); } }
   });
-  $('rDas').onchange = e => { D.regeln.das = e.target.checked; sichern(); malTabelle(); };
-  $('rAuf').onchange = e => { D.regeln.aufgeben = e.target.checked; sichern(); malTabelle(); };
+  // Ändert eine Tischregel die richtige Antwort, gilt das Feld wieder als ungelernt
+  const neuLernen = f => f.forEach(k => delete D.stat[k]);
+  const DAS_FELDER = FELDER.filter(([t, z, c]) => t === 'paar' && S.PAARE[z][S.SPALTEN.indexOf(c)] === 'V').map(f => f.join('|'));
+  const AUF_FELDER = Object.entries(S.AUFGEBEN).flatMap(([z, l]) => l.map(c => `hart|${z}|${c}`));
+  $('rDas').onchange = e => { D.regeln.das = e.target.checked; neuLernen(DAS_FELDER); uebung = null; sichern(); malTabelle(); };
+  $('rAuf').onchange = e => { D.regeln.aufgeben = e.target.checked; neuLernen(AUF_FELDER); uebung = null; sichern(); malTabelle(); };
   addEventListener('resize', () => zeig(tab));
 
   neueRunde(); zeig('spielen');

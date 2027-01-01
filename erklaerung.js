@@ -34,6 +34,10 @@
   }
 
   function grund(e, karten, opt, regeln) {
+    const r = S.rang(karten[0]), voll = S.istPaar(karten) && !opt.P && 'A987632'.includes(r);
+    return (voll ? 'Mehr als vier Hände gehen nicht. ' : '') + begruendung(e, karten, opt, regeln);
+  }
+  function begruendung(e, karten, opt, regeln) {
     const das = regeln.das;
     const { t, weich } = S.summe(karten), d = e.spalte, schwach = +d <= 6, b = BUST[d], paar = S.istPaar(karten) ? S.rang(karten[0]) : null;
     const ueber = Math.round(Math.max(0, 13 - (21 - t)) / 13 * 100); // harte Hand: Anteil Karten, die überkaufen
@@ -42,7 +46,7 @@
       if (paar === '8') return schwach || d === '7' || d === '8' ? '16 ist die schlechteste Summe. Mit einer 8 beginnt jede Hand besser.' : '16 ist die schlechteste Summe. Zwei Hände ab 8 verlieren auf Dauer weniger als eine 16.';
       if (paar === '9') return schwach ? `18 ist gut, aber der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Zwei Hände ab 9 bringen mehr.` : `18 reicht gegen ${gg(d)} oft nicht. Zwei Hände ab 9 schneiden besser ab.`;
       if (schwach) return `Der Dealer überkauft sich mit ${dn(d)} in rund ${b} %. Mit zwei Händen nutzt du das besser als mit ${t}.`;
-      return `Mit ${dn(d)} landet der Dealer oft bei 17. Zwei einzelne ${paar}er-Hände schneiden besser ab als ${t}.`.replace('7er', 'Siebner').replace('3er', 'Dreier').replace('2er', 'Zweier');
+      return `Mit ${dn(d)} landet der Dealer oft bei 17. Zwei Hände ab ${paar} schneiden besser ab als eine mit ${t}.`;
     }
     if (e.zug === 'R') return `Mit ${t} gegen ${gg(d)} verlierst du auf Dauer mehr als die Hälfte des Einsatzes. Aufgeben kostet genau die Hälfte.`;
     if (paar && opt.P && e.zug !== 'D') {
@@ -58,7 +62,7 @@
       return schwach ? `${zehn} Der Dealer ist mit ${dn(d)} schwach.` : `${zehn} Das ist auch gegen ${gg(d)} ein Vorteil.`;
     }
     const nichtD = (e.code === 'D' || e.code === 'Ds') ? (karten.length > 2 ? 'Verdoppeln geht nur mit zwei Karten. ' : 'Verdoppeln ist hier nicht erlaubt. ') : '';
-    const nichtR = !weich && regeln.aufgeben && !opt.R && (S.AUFGEBEN[t] || []).includes(d) ? 'Aufgeben geht nur mit den ersten zwei Karten. ' : '';
+    const nichtR = !weich && regeln.aufgeben && !opt.R && (S.AUFGEBEN[t] || []).includes(d) ? (karten.length === 2 ? 'Nach dem Teilen kannst du nicht aufgeben. ' : 'Aufgeben geht nur mit den ersten zwei Karten. ') : '';
     if (e.zug === 'S') {
       if (weich) return t >= 19 ? nichtD + `${t} ist stark. Eine weitere Karte macht die Hand meistens schlechter.` : nichtD + (schwach ? `18 ist gut genug, und der Dealer ist mit ${dn(d)} schwach.` : `18 hält gegen ${gg(d)} gut mit. Eine weitere Karte macht die Hand eher schlechter.`);
       if (t >= 17) return `Die nächste Karte würde dich in rund ${ueber} % der Fälle überkaufen.`;
